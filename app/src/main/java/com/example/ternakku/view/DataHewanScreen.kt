@@ -40,6 +40,8 @@ import com.example.ternakku.R
 import com.example.ternakku.modeldata.Hewan
 import com.example.ternakku.utils.getHewanImage
 import com.example.ternakku.viewmodel.HewanViewModel
+import com.example.ternakku.utils.rememberScrollStep
+import com.example.ternakku.utils.scrollBertahap
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -84,6 +86,7 @@ fun DataHewanScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val scrollStep = rememberScrollStep()
     val focusManager = LocalFocusManager.current
 
     val snackbarHostState = remember {
@@ -208,15 +211,10 @@ fun DataHewanScreen(
     // ======================================
 
     fun scrollKeAtas() {
-
         focusManager.clearFocus()
 
         scope.launch {
-
-            if (listState.layoutInfo.totalItemsCount > 0) {
-
-                listState.animateScrollToItem(0)
-            }
+            listState.scrollBertahap(-scrollStep)
         }
     }
 
@@ -225,18 +223,10 @@ fun DataHewanScreen(
     // ======================================
 
     fun scrollKeBawah() {
-
         focusManager.clearFocus()
 
         scope.launch {
-
-            val lastIndex =
-                listState.layoutInfo.totalItemsCount - 1
-
-            if (lastIndex >= 0) {
-
-                listState.animateScrollToItem(lastIndex)
-            }
+            listState.scrollBertahap(scrollStep)
         }
     }
 

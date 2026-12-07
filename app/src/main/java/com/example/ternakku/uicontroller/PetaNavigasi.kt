@@ -3,6 +3,8 @@ package com.example.ternakku.uicontroller
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -11,6 +13,7 @@ import com.example.ternakku.view.RegisterScreen
 import com.example.ternakku.view.HomeScreen
 import com.example.ternakku.view.TambahHewanScreen
 import com.example.ternakku.view.DataHewanScreen
+import com.example.ternakku.view.DetailHewanScreen
 import com.example.ternakku.viewmodel.AuthViewModel
 import com.example.ternakku.viewmodel.HewanViewModel
 import com.example.ternakku.viewmodel.ViewModelFactory
@@ -20,6 +23,7 @@ import com.example.ternakku.viewmodel.ViewModelFactory
 // ==========================================
 
 object DestinasiLogin {
+
     const val route = "login"
 }
 
@@ -28,6 +32,7 @@ object DestinasiLogin {
 // ==========================================
 
 object DestinasiRegister {
+
     const val route = "register"
 }
 
@@ -36,6 +41,7 @@ object DestinasiRegister {
 // ==========================================
 
 object DestinasiHome {
+
     const val route = "home"
 }
 
@@ -44,6 +50,7 @@ object DestinasiHome {
 // ==========================================
 
 object DestinasiDataHewan {
+
     const val route = "data_hewan"
 }
 
@@ -52,7 +59,24 @@ object DestinasiDataHewan {
 // ==========================================
 
 object DestinasiTambahHewan {
+
     const val route = "tambah_hewan"
+}
+
+// ==========================================
+// DESTINASI DETAIL HEWAN
+// ==========================================
+
+object DestinasiDetailHewan {
+
+    const val hewanId = "hewanId"
+
+    const val route = "detail_hewan/{$hewanId}"
+
+    fun createRoute(id: Int): String {
+
+        return "detail_hewan/$id"
+    }
 }
 
 // ==========================================
@@ -102,8 +126,23 @@ fun PetaNavigasi(
             popUpTo(
                 navController.graph.id
             ) {
+
                 inclusive = false
             }
+
+            launchSingleTop = true
+        }
+    }
+
+    // ======================================
+    // FUNGSI BUKA DETAIL HEWAN
+    // ======================================
+
+    fun bukaDetailHewan(id: Int) {
+
+        navController.navigate(
+            DestinasiDetailHewan.createRoute(id)
+        ) {
 
             launchSingleTop = true
         }
@@ -139,6 +178,7 @@ fun PetaNavigasi(
                         popUpTo(
                             DestinasiLogin.route
                         ) {
+
                             inclusive = true
                         }
 
@@ -222,6 +262,11 @@ fun PetaNavigasi(
 
                         launchSingleTop = true
                     }
+                },
+
+                onDetailHewan = { id ->
+
+                    bukaDetailHewan(id)
                 }
             )
         }
@@ -248,6 +293,7 @@ fun PetaNavigasi(
 
                     navController.popBackStack(
                         DestinasiHome.route,
+
                         inclusive = false
                     )
                 },
@@ -265,6 +311,11 @@ fun PetaNavigasi(
                 onLogout = {
 
                     logout()
+                },
+
+                onDetailHewan = { id ->
+
+                    bukaDetailHewan(id)
                 }
             )
         }
@@ -291,6 +342,52 @@ fun PetaNavigasi(
                 },
 
                 onSimpanSuccess = {
+
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // ==================================
+        // HALAMAN DETAIL HEWAN
+        // ==================================
+
+        composable(
+            route = DestinasiDetailHewan.route,
+
+            arguments = listOf(
+
+                navArgument(
+                    DestinasiDetailHewan.hewanId
+                ) {
+
+                    type = NavType.IntType
+                }
+            )
+
+        ) { backStackEntry ->
+
+            val id = backStackEntry.arguments
+                ?.getInt(
+                    DestinasiDetailHewan.hewanId
+                ) ?: 0
+
+            val hewanViewModel: HewanViewModel =
+                viewModel(
+                    factory = factory
+                )
+
+            DetailHewanScreen(
+                hewanId = id,
+
+                hewanViewModel = hewanViewModel,
+
+                onKembali = {
+
+                    navController.popBackStack()
+                },
+
+                onHapusSuccess = {
 
                     navController.popBackStack()
                 }

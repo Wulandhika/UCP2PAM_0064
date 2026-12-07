@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -41,6 +44,8 @@ import com.example.ternakku.R
 import com.example.ternakku.modeldata.Hewan
 import com.example.ternakku.utils.getHewanImage
 import com.example.ternakku.viewmodel.HewanViewModel
+import com.example.ternakku.utils.rememberScrollStep
+import com.example.ternakku.utils.scrollBertahap
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -73,7 +78,8 @@ fun HomeScreen(
     onTambahHewan: (() -> Unit)? = null,
     onEditHewan: ((Int) -> Unit)? = null,
     onProfileClick: (() -> Unit)? = null,
-    onDataHewan: (() -> Unit)? = null
+    onDataHewan: (() -> Unit)? = null,
+    onDetailHewan: ((Int) -> Unit)? = null
 ) {
 
     val uiState by hewanViewModel.uiState
@@ -81,6 +87,7 @@ fun HomeScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val scrollStep = rememberScrollStep()
     val focusManager = LocalFocusManager.current
 
     val snackbarHostState = remember {
@@ -112,40 +119,31 @@ fun HomeScreen(
     }
 
     // ======================================
-    // FUNGSI SCROLL
+    // FUNGSI SCROLL KE ATAS
     // ======================================
 
     fun scrollKeAtas() {
-
         focusManager.clearFocus()
 
         scope.launch {
-
-            if (listState.layoutInfo.totalItemsCount > 0) {
-
-                listState.animateScrollToItem(0)
-            }
-        }
-    }
-
-    fun scrollKeBawah() {
-
-        focusManager.clearFocus()
-
-        scope.launch {
-
-            val lastIndex =
-                listState.layoutInfo.totalItemsCount - 1
-
-            if (lastIndex >= 0) {
-
-                listState.animateScrollToItem(lastIndex)
-            }
+            listState.scrollBertahap(-scrollStep)
         }
     }
 
     // ======================================
-    // FUNGSI NAVIGASI
+    // FUNGSI SCROLL KE BAWAH
+    // ======================================
+
+    fun scrollKeBawah() {
+        focusManager.clearFocus()
+
+        scope.launch {
+            listState.scrollBertahap(scrollStep)
+        }
+    }
+
+    // ======================================
+    // FUNGSI NAVIGASI PROFIL
     // ======================================
 
     fun bukaProfil() {
@@ -161,6 +159,10 @@ fun HomeScreen(
             showProfile = true
         }
     }
+
+    // ======================================
+    // FUNGSI NAVIGASI DATA HEWAN
+    // ======================================
 
     fun bukaDataHewan() {
 
@@ -184,6 +186,10 @@ fun HomeScreen(
         }
     }
 
+    // ======================================
+    // FUNGSI NAVIGASI TAMBAH HEWAN
+    // ======================================
+
     fun bukaTambah() {
 
         focusManager.clearFocus()
@@ -200,6 +206,24 @@ fun HomeScreen(
                     "Halaman tambah hewan belum dihubungkan."
                 )
             }
+        }
+    }
+
+    // ======================================
+    // FUNGSI NAVIGASI DETAIL HEWAN
+    // ======================================
+
+    fun bukaDetail(hewan: Hewan) {
+
+        focusManager.clearFocus()
+
+        if (onDetailHewan != null) {
+
+            onDetailHewan(hewan.id)
+
+        } else {
+
+            detailHewan = hewan
         }
     }
 
@@ -275,7 +299,6 @@ fun HomeScreen(
                 // BOTTOM NAVIGATION
 
                 PremiumBottomNavigation(
-
                     onHome = {
 
                         scrollKeAtas()
@@ -475,6 +498,7 @@ fun HomeScreen(
 
                             PremiumFarmIcon(
                                 type = "search",
+
                                 color = HomeForest
                             )
                         },
@@ -497,7 +521,9 @@ fun HomeScreen(
 
                                     Text(
                                         text = "×",
+
                                         color = HomeBrown,
+
                                         fontSize = 24.sp
                                     )
                                 }
@@ -506,22 +532,16 @@ fun HomeScreen(
 
                         singleLine = true,
 
-                        keyboardOptions =
-                            androidx.compose.foundation.text
-                                .KeyboardOptions(
-                                    imeAction =
-                                        androidx.compose.ui.text.input
-                                            .ImeAction.Search
-                                ),
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Search
+                        ),
 
-                        keyboardActions =
-                            androidx.compose.foundation.text
-                                .KeyboardActions(
-                                    onSearch = {
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
 
-                                        focusManager.clearFocus()
-                                    }
-                                ),
+                                focusManager.clearFocus()
+                            }
+                        ),
 
                         shape = RoundedCornerShape(26.dp),
 
@@ -830,9 +850,7 @@ fun HomeScreen(
 
                                 onClick = {
 
-                                    focusManager.clearFocus()
-
-                                    detailHewan = hewan
+                                    bukaDetail(hewan)
                                 }
                             )
                         }
@@ -872,7 +890,6 @@ fun HomeScreen(
                 item {
 
                     PremiumEmptyAnimal(
-
                         isSearching =
                             uiState.searchQuery.isNotBlank() ||
                                     uiState.filterStatus != "semua",
@@ -1145,7 +1162,7 @@ fun HomeScreen(
     }
 
     // ==========================================
-    // DETAIL HEWAN
+    // DETAIL HEWAN CADANGAN
     // ==========================================
 
     detailHewan?.let { hewan ->
@@ -1747,7 +1764,7 @@ private fun PremiumFarmHeader(
             .background(HomeCream)
     ) {
 
-        // BANNER KANDANG SAPI
+        // BANNER PETERNAKAN
 
         Image(
             painter = painterResource(
@@ -2550,6 +2567,7 @@ private fun PremiumEmptyAnimal(
 
             colors = ButtonDefaults.buttonColors(
                 containerColor = HomeForest,
+
                 contentColor = HomeWhite
             )
         ) {

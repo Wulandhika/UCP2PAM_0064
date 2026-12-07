@@ -37,6 +37,8 @@ import com.example.ternakku.R
 import com.example.ternakku.modeldata.HewanRequest
 import com.example.ternakku.utils.getHewanImage
 import com.example.ternakku.viewmodel.HewanViewModel
+import com.example.ternakku.utils.rememberScrollStep
+import com.example.ternakku.utils.scrollBertahap
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,6 +79,7 @@ fun TambahHewanScreen(
 
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val scrollStep = rememberScrollStep()
     val focusManager = LocalFocusManager.current
 
     var nama by rememberSaveable {
@@ -361,7 +364,7 @@ fun TambahHewanScreen(
 
                                 scope.launch {
 
-                                    scrollState.animateScrollTo(0)
+                                    scrollState.scrollBertahap(-scrollStep)
                                 }
                             }
                         ) {
@@ -380,9 +383,7 @@ fun TambahHewanScreen(
 
                                 scope.launch {
 
-                                    scrollState.animateScrollTo(
-                                        scrollState.maxValue
-                                    )
+                                    scrollState.scrollBertahap(scrollStep)
                                 }
                             }
                         ) {
