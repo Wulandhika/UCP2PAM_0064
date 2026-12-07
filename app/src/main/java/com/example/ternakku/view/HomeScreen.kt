@@ -1,5 +1,7 @@
 package com.example.ternakku.view
 
+import com.example.ternakku.utils.ProfileAvatar
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1080,10 +1082,7 @@ fun HomeScreen(
                         Alignment.CenterHorizontally
                 ) {
 
-                    Image(
-                        painter = painterResource(
-                            R.drawable.avatar_default
-                        ),
+                    ProfileAvatar(
 
                         contentDescription = "Foto profil",
 
@@ -1955,10 +1954,7 @@ private fun PremiumFarmHeader(
                 Alignment.CenterVertically
         ) {
 
-            Image(
-                painter = painterResource(
-                    R.drawable.avatar_default
-                ),
+            ProfileAvatar(
 
                 contentDescription = "Foto profil",
 

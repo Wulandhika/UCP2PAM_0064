@@ -8,6 +8,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.ternakku.utils.LocalProfileUserId
 import com.example.ternakku.view.LoginScreen
 import com.example.ternakku.view.RegisterScreen
 import com.example.ternakku.view.HomeScreen
@@ -15,85 +16,69 @@ import com.example.ternakku.view.TambahHewanScreen
 import com.example.ternakku.view.DataHewanScreen
 import com.example.ternakku.view.DetailHewanScreen
 import com.example.ternakku.view.EditHewanScreen
+import com.example.ternakku.view.ProfileScreen
 import com.example.ternakku.viewmodel.AuthViewModel
 import com.example.ternakku.viewmodel.HewanViewModel
 import com.example.ternakku.viewmodel.ViewModelFactory
 
-// ==========================================
 // DESTINASI LOGIN
-// ==========================================
 
 object DestinasiLogin {
-
     const val route = "login"
 }
 
-// ==========================================
 // DESTINASI REGISTER
-// ==========================================
 
 object DestinasiRegister {
-
     const val route = "register"
 }
 
-// ==========================================
-// DESTINASI HOME
-// ==========================================
+// DESTINASI BERANDA
 
 object DestinasiHome {
-
     const val route = "home"
 }
 
-// ==========================================
 // DESTINASI DATA HEWAN
-// ==========================================
 
 object DestinasiDataHewan {
-
     const val route = "data_hewan"
 }
 
-// ==========================================
 // DESTINASI TAMBAH HEWAN
-// ==========================================
 
 object DestinasiTambahHewan {
-
     const val route = "tambah_hewan"
 }
 
-// ==========================================
 // DESTINASI DETAIL HEWAN
-// ==========================================
 
 object DestinasiDetailHewan {
 
     const val hewanId = "hewanId"
-
     const val route = "detail_hewan/{$hewanId}"
 
     fun createRoute(id: Int): String {
-
         return "detail_hewan/$id"
     }
 }
 
-// ==========================================
 // DESTINASI EDIT HEWAN
-// ==========================================
 
 object DestinasiEditHewan {
 
     const val hewanId = "hewanId"
-
     const val route = "edit_hewan/{$hewanId}"
 
     fun createRoute(id: Int): String {
-
         return "edit_hewan/$id"
     }
+}
+
+// DESTINASI PROFILE
+
+object DestinasiProfile {
+    const val route = "profile"
 }
 
 // ==========================================
@@ -109,9 +94,7 @@ fun PetaNavigasi(
         rememberNavController()
 
     val authViewModel: AuthViewModel =
-        viewModel(
-            factory = factory
-        )
+        viewModel(factory = factory)
 
     val uiState by authViewModel.uiState
         .collectAsStateWithLifecycle()
@@ -119,18 +102,13 @@ fun PetaNavigasi(
     val startDestination = remember {
 
         if (uiState.isLoggedIn) {
-
             DestinasiHome.route
-
         } else {
-
             DestinasiLogin.route
         }
     }
 
-    // ======================================
-    // FUNGSI LOGOUT
-    // ======================================
+    // LOGOUT
 
     fun logout() {
 
@@ -140,10 +118,7 @@ fun PetaNavigasi(
             DestinasiLogin.route
         ) {
 
-            popUpTo(
-                navController.graph.id
-            ) {
-
+            popUpTo(navController.graph.id) {
                 inclusive = false
             }
 
@@ -151,9 +126,64 @@ fun PetaNavigasi(
         }
     }
 
-    // ======================================
-    // FUNGSI BUKA DETAIL HEWAN
-    // ======================================
+    // BUKA BERANDA
+
+    fun bukaBeranda() {
+
+        if (
+            navController.currentDestination?.route ==
+            DestinasiHome.route
+        ) return
+
+        val berhasilKembali =
+            navController.popBackStack(
+                DestinasiHome.route,
+                inclusive = false
+            )
+
+        if (!berhasilKembali) {
+
+            navController.navigate(
+                DestinasiHome.route
+            ) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    // BUKA DATA HEWAN
+
+    fun bukaDataHewan() {
+
+        if (
+            navController.currentDestination?.route ==
+            DestinasiDataHewan.route
+        ) return
+
+        navController.navigate(
+            DestinasiDataHewan.route
+        ) {
+
+            popUpTo(DestinasiHome.route) {
+                inclusive = false
+            }
+
+            launchSingleTop = true
+        }
+    }
+
+    // BUKA TAMBAH HEWAN
+
+    fun bukaTambahHewan() {
+
+        navController.navigate(
+            DestinasiTambahHewan.route
+        ) {
+            launchSingleTop = true
+        }
+    }
+
+    // BUKA DETAIL HEWAN
 
     fun bukaDetailHewan(id: Int) {
 
@@ -162,14 +192,11 @@ fun PetaNavigasi(
         navController.navigate(
             DestinasiDetailHewan.createRoute(id)
         ) {
-
             launchSingleTop = true
         }
     }
 
-    // ======================================
-    // FUNGSI BUKA EDIT HEWAN
-    // ======================================
+    // BUKA EDIT HEWAN
 
     fun bukaEditHewan(id: Int) {
 
@@ -178,14 +205,32 @@ fun PetaNavigasi(
         navController.navigate(
             DestinasiEditHewan.createRoute(id)
         ) {
+            launchSingleTop = true
+        }
+    }
+
+    // BUKA PROFIL
+
+    fun bukaProfile() {
+
+        if (
+            navController.currentDestination?.route ==
+            DestinasiProfile.route
+        ) return
+
+        navController.navigate(
+            DestinasiProfile.route
+        ) {
+
+            popUpTo(DestinasiHome.route) {
+                inclusive = false
+            }
 
             launchSingleTop = true
         }
     }
 
-    // ======================================
-    // REFRESH DATA DAN KEMBALI
-    // ======================================
+    // KEMBALI DAN REFRESH DATA
 
     fun kembaliDenganRefresh() {
 
@@ -197,436 +242,449 @@ fun PetaNavigasi(
     }
 
     // ======================================
-    // NAV HOST
+    // PROVIDER FOTO PROFIL
     // ======================================
 
-    NavHost(
-
-        navController = navController,
-
-        startDestination = startDestination
-
+    CompositionLocalProvider(
+        LocalProfileUserId provides uiState.userId
     ) {
 
-        // ==================================
-        // HALAMAN LOGIN
-        // ==================================
-
-        composable(
-            DestinasiLogin.route
+        NavHost(
+            navController = navController,
+            startDestination = startDestination
         ) {
 
-            LoginScreen(
+            // ==============================
+            // HALAMAN LOGIN
+            // ==============================
 
-                authViewModel = authViewModel,
+            composable(
+                DestinasiLogin.route
+            ) {
 
-                onLoginSuccess = {
+                LoginScreen(
+                    authViewModel = authViewModel,
 
-                    navController.navigate(
-                        DestinasiHome.route
-                    ) {
+                    onLoginSuccess = {
 
-                        popUpTo(
-                            DestinasiLogin.route
+                        navController.navigate(
+                            DestinasiHome.route
                         ) {
 
-                            inclusive = true
+                            popUpTo(
+                                DestinasiLogin.route
+                            ) {
+                                inclusive = true
+                            }
+
+                            launchSingleTop = true
                         }
+                    },
 
-                        launchSingleTop = true
+                    onRegisterClick = {
+
+                        navController.navigate(
+                            DestinasiRegister.route
+                        ) {
+                            launchSingleTop = true
+                        }
                     }
-                },
-
-                onRegisterClick = {
-
-                    navController.navigate(
-                        DestinasiRegister.route
-                    ) {
-
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        // ==================================
-        // HALAMAN REGISTER
-        // ==================================
-
-        composable(
-            DestinasiRegister.route
-        ) {
-
-            RegisterScreen(
-
-                authViewModel = authViewModel,
-
-                onRegisterSuccess = {
-
-                    navController.popBackStack()
-                },
-
-                onLoginClick = {
-
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        // ==================================
-        // HALAMAN DASHBOARD
-        // ==================================
-
-        composable(
-            DestinasiHome.route
-        ) { backStackEntry ->
-
-            val hewanViewModel: HewanViewModel =
-                viewModel(
-                    factory = factory
                 )
-
-            val refreshHewan by
-            backStackEntry.savedStateHandle
-                .getStateFlow(
-                    "refresh_hewan",
-                    false
-                )
-                .collectAsStateWithLifecycle()
-
-            val hewanUiState by
-            hewanViewModel.uiState
-                .collectAsStateWithLifecycle()
-
-            LaunchedEffect(
-                refreshHewan,
-                hewanUiState.isLoading
-            ) {
-
-                if (
-                    refreshHewan &&
-                    !hewanUiState.isLoading
-                ) {
-
-                    hewanViewModel.getAllHewan()
-
-                    backStackEntry.savedStateHandle[
-                        "refresh_hewan"
-                    ] = false
-                }
             }
 
-            HomeScreen(
+            // ==============================
+            // HALAMAN REGISTER
+            // ==============================
 
-                username = uiState.username,
-
-                hewanViewModel = hewanViewModel,
-
-                onLogout = {
-
-                    logout()
-                },
-
-                onTambahHewan = {
-
-                    navController.navigate(
-                        DestinasiTambahHewan.route
-                    ) {
-
-                        launchSingleTop = true
-                    }
-                },
-
-                onDataHewan = {
-
-                    navController.navigate(
-                        DestinasiDataHewan.route
-                    ) {
-
-                        launchSingleTop = true
-                    }
-                },
-
-                onDetailHewan = { id ->
-
-                    bukaDetailHewan(id)
-                },
-
-                onEditHewan = { id ->
-
-                    bukaEditHewan(id)
-                }
-            )
-        }
-
-        // ==================================
-        // HALAMAN DATA HEWAN
-        // ==================================
-
-        composable(
-            DestinasiDataHewan.route
-        ) { backStackEntry ->
-
-            val hewanViewModel: HewanViewModel =
-                viewModel(
-                    factory = factory
-                )
-
-            val refreshHewan by
-            backStackEntry.savedStateHandle
-                .getStateFlow(
-                    "refresh_hewan",
-                    false
-                )
-                .collectAsStateWithLifecycle()
-
-            val hewanUiState by
-            hewanViewModel.uiState
-                .collectAsStateWithLifecycle()
-
-            LaunchedEffect(
-                refreshHewan,
-                hewanUiState.isLoading
+            composable(
+                DestinasiRegister.route
             ) {
 
-                if (
-                    refreshHewan &&
-                    !hewanUiState.isLoading
-                ) {
+                RegisterScreen(
+                    authViewModel = authViewModel,
 
-                    hewanViewModel.getAllHewan()
+                    onRegisterSuccess = {
+                        navController.popBackStack()
+                    },
 
-                    backStackEntry.savedStateHandle[
-                        "refresh_hewan"
-                    ] = false
-                }
-            }
-
-            DataHewanScreen(
-
-                username = uiState.username,
-
-                hewanViewModel = hewanViewModel,
-
-                onBeranda = {
-
-                    navController.popBackStack(
-                        DestinasiHome.route,
-
-                        inclusive = false
-                    )
-                },
-
-                onTambahHewan = {
-
-                    navController.navigate(
-                        DestinasiTambahHewan.route
-                    ) {
-
-                        launchSingleTop = true
-                    }
-                },
-
-                onLogout = {
-
-                    logout()
-                },
-
-                onDetailHewan = { id ->
-
-                    bukaDetailHewan(id)
-                },
-
-                onEditHewan = { id ->
-
-                    bukaEditHewan(id)
-                }
-            )
-        }
-
-        // ==================================
-        // HALAMAN TAMBAH HEWAN
-        // ==================================
-
-        composable(
-            DestinasiTambahHewan.route
-        ) {
-
-            val hewanViewModel: HewanViewModel =
-                viewModel(
-                    factory = factory
-                )
-
-            TambahHewanScreen(
-
-                hewanViewModel = hewanViewModel,
-
-                onKembali = {
-
-                    navController.popBackStack()
-                },
-
-                onSimpanSuccess = {
-
-                    kembaliDenganRefresh()
-                }
-            )
-        }
-
-        // ==================================
-        // HALAMAN DETAIL HEWAN
-        // ==================================
-
-        composable(
-
-            route = DestinasiDetailHewan.route,
-
-            arguments = listOf(
-
-                navArgument(
-                    DestinasiDetailHewan.hewanId
-                ) {
-
-                    type = NavType.IntType
-                }
-            )
-
-        ) { backStackEntry ->
-
-            val id = backStackEntry.arguments
-                ?.getInt(
-                    DestinasiDetailHewan.hewanId
-                ) ?: 0
-
-            val hewanViewModel: HewanViewModel =
-                viewModel(
-                    factory = factory
-                )
-
-            val refreshHewan by
-            backStackEntry.savedStateHandle
-                .getStateFlow(
-                    "refresh_hewan",
-                    false
-                )
-                .collectAsStateWithLifecycle()
-
-            val hewanUiState by
-            hewanViewModel.uiState
-                .collectAsStateWithLifecycle()
-
-            LaunchedEffect(
-                refreshHewan,
-                hewanUiState.isLoading
-            ) {
-
-                if (
-                    refreshHewan &&
-                    !hewanUiState.isLoading
-                ) {
-
-                    hewanViewModel.resetMessage()
-
-                    hewanViewModel.searchHewan("")
-
-                    hewanViewModel.filterByStatus(
-                        "semua"
-                    )
-
-                    hewanViewModel.getAllHewan()
-
-                    backStackEntry.savedStateHandle[
-                        "refresh_hewan"
-                    ] = false
-
-                    backStackEntry.savedStateHandle[
-                        "data_berubah"
-                    ] = true
-                }
-            }
-
-            DetailHewanScreen(
-
-                hewanId = id,
-
-                hewanViewModel = hewanViewModel,
-
-                onKembali = {
-
-                    val dataBerubah =
-                        backStackEntry.savedStateHandle
-                            .get<Boolean>(
-                                "data_berubah"
-                            ) == true
-
-                    if (dataBerubah) {
-
-                        kembaliDenganRefresh()
-
-                    } else {
-
+                    onLoginClick = {
                         navController.popBackStack()
                     }
-                },
+                )
+            }
 
-                onHapusSuccess = {
+            // ==============================
+            // HALAMAN BERANDA
+            // ==============================
 
-                    kembaliDenganRefresh()
-                },
+            composable(
+                DestinasiHome.route
+            ) { backStackEntry ->
 
-                onEditHewan = { hewanId ->
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
 
-                    bukaEditHewan(hewanId)
-                }
-            )
-        }
+                val refreshHewan by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(
+                        "refresh_hewan",
+                        false
+                    )
+                    .collectAsStateWithLifecycle()
 
-        // ==================================
-        // HALAMAN EDIT HEWAN
-        // ==================================
+                val hewanUiState by
+                hewanViewModel.uiState
+                    .collectAsStateWithLifecycle()
 
-        composable(
-
-            route = DestinasiEditHewan.route,
-
-            arguments = listOf(
-
-                navArgument(
-                    DestinasiEditHewan.hewanId
+                LaunchedEffect(
+                    refreshHewan,
+                    hewanUiState.isLoading
                 ) {
 
-                    type = NavType.IntType
+                    if (
+                        refreshHewan &&
+                        !hewanUiState.isLoading
+                    ) {
+
+                        hewanViewModel.getAllHewan()
+
+                        backStackEntry.savedStateHandle[
+                            "refresh_hewan"
+                        ] = false
+                    }
                 }
-            )
 
-        ) { backStackEntry ->
+                HomeScreen(
+                    username = uiState.username,
 
-            val id = backStackEntry.arguments
-                ?.getInt(
-                    DestinasiEditHewan.hewanId
-                ) ?: 0
+                    hewanViewModel = hewanViewModel,
 
-            val hewanViewModel: HewanViewModel =
-                viewModel(
-                    factory = factory
+                    onLogout = {
+                        logout()
+                    },
+
+                    onTambahHewan = {
+                        bukaTambahHewan()
+                    },
+
+                    onDataHewan = {
+                        bukaDataHewan()
+                    },
+
+                    onDetailHewan = { id ->
+                        bukaDetailHewan(id)
+                    },
+
+                    onEditHewan = { id ->
+                        bukaEditHewan(id)
+                    },
+
+                    onProfileClick = {
+                        bukaProfile()
+                    }
+                )
+            }
+
+            // ==============================
+            // HALAMAN DATA HEWAN
+            // ==============================
+
+            composable(
+                DestinasiDataHewan.route
+            ) { backStackEntry ->
+
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
+
+                val refreshHewan by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(
+                        "refresh_hewan",
+                        false
+                    )
+                    .collectAsStateWithLifecycle()
+
+                val hewanUiState by
+                hewanViewModel.uiState
+                    .collectAsStateWithLifecycle()
+
+                LaunchedEffect(
+                    refreshHewan,
+                    hewanUiState.isLoading
+                ) {
+
+                    if (
+                        refreshHewan &&
+                        !hewanUiState.isLoading
+                    ) {
+
+                        hewanViewModel.getAllHewan()
+
+                        backStackEntry.savedStateHandle[
+                            "refresh_hewan"
+                        ] = false
+                    }
+                }
+
+                DataHewanScreen(
+                    username = uiState.username,
+
+                    hewanViewModel = hewanViewModel,
+
+                    onBeranda = {
+                        bukaBeranda()
+                    },
+
+                    onTambahHewan = {
+                        bukaTambahHewan()
+                    },
+
+                    onLogout = {
+                        logout()
+                    },
+
+                    onDetailHewan = { id ->
+                        bukaDetailHewan(id)
+                    },
+
+                    onEditHewan = { id ->
+                        bukaEditHewan(id)
+                    },
+
+                    onProfileClick = {
+                        bukaProfile()
+                    }
+                )
+            }
+
+            // ==============================
+            // HALAMAN TAMBAH HEWAN
+            // ==============================
+
+            composable(
+                DestinasiTambahHewan.route
+            ) {
+
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
+
+                TambahHewanScreen(
+                    hewanViewModel = hewanViewModel,
+
+                    onKembali = {
+                        navController.popBackStack()
+                    },
+
+                    onSimpanSuccess = {
+                        kembaliDenganRefresh()
+                    }
+                )
+            }
+
+            // ==============================
+            // HALAMAN DETAIL HEWAN
+            // ==============================
+
+            composable(
+                route = DestinasiDetailHewan.route,
+
+                arguments = listOf(
+
+                    navArgument(
+                        DestinasiDetailHewan.hewanId
+                    ) {
+                        type = NavType.IntType
+                    }
                 )
 
-            EditHewanScreen(
+            ) { backStackEntry ->
 
-                hewanId = id,
+                val id = backStackEntry.arguments
+                    ?.getInt(
+                        DestinasiDetailHewan.hewanId
+                    ) ?: 0
 
-                hewanViewModel = hewanViewModel,
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
 
-                onKembali = {
+                val refreshHewan by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(
+                        "refresh_hewan",
+                        false
+                    )
+                    .collectAsStateWithLifecycle()
 
-                    navController.popBackStack()
-                },
+                val hewanUiState by
+                hewanViewModel.uiState
+                    .collectAsStateWithLifecycle()
 
-                onEditSuccess = {
+                LaunchedEffect(
+                    refreshHewan,
+                    hewanUiState.isLoading
+                ) {
 
-                    kembaliDenganRefresh()
+                    if (
+                        refreshHewan &&
+                        !hewanUiState.isLoading
+                    ) {
+
+                        hewanViewModel.resetMessage()
+
+                        hewanViewModel.searchHewan("")
+
+                        hewanViewModel.filterByStatus(
+                            "semua"
+                        )
+
+                        hewanViewModel.getAllHewan()
+
+                        backStackEntry.savedStateHandle[
+                            "refresh_hewan"
+                        ] = false
+
+                        backStackEntry.savedStateHandle[
+                            "data_berubah"
+                        ] = true
+                    }
                 }
-            )
+
+                DetailHewanScreen(
+                    hewanId = id,
+
+                    hewanViewModel = hewanViewModel,
+
+                    onKembali = {
+
+                        val dataBerubah =
+                            backStackEntry.savedStateHandle
+                                .get<Boolean>(
+                                    "data_berubah"
+                                ) == true
+
+                        if (dataBerubah) {
+                            kembaliDenganRefresh()
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
+
+                    onHapusSuccess = {
+                        kembaliDenganRefresh()
+                    },
+
+                    onEditHewan = { hewanId ->
+                        bukaEditHewan(hewanId)
+                    }
+                )
+            }
+
+            // ==============================
+            // HALAMAN EDIT HEWAN
+            // ==============================
+
+            composable(
+                route = DestinasiEditHewan.route,
+
+                arguments = listOf(
+
+                    navArgument(
+                        DestinasiEditHewan.hewanId
+                    ) {
+                        type = NavType.IntType
+                    }
+                )
+
+            ) { backStackEntry ->
+
+                val id = backStackEntry.arguments
+                    ?.getInt(
+                        DestinasiEditHewan.hewanId
+                    ) ?: 0
+
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
+
+                EditHewanScreen(
+                    hewanId = id,
+
+                    hewanViewModel = hewanViewModel,
+
+                    onKembali = {
+                        navController.popBackStack()
+                    },
+
+                    onEditSuccess = {
+                        kembaliDenganRefresh()
+                    }
+                )
+            }
+
+            // ==============================
+            // HALAMAN PROFIL
+            // ==============================
+
+            composable(
+                DestinasiProfile.route
+            ) { backStackEntry ->
+
+                val hewanViewModel: HewanViewModel =
+                    viewModel(factory = factory)
+
+                val refreshHewan by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(
+                        "refresh_hewan",
+                        false
+                    )
+                    .collectAsStateWithLifecycle()
+
+                val hewanUiState by
+                hewanViewModel.uiState
+                    .collectAsStateWithLifecycle()
+
+                LaunchedEffect(
+                    refreshHewan,
+                    hewanUiState.isLoading
+                ) {
+
+                    if (
+                        refreshHewan &&
+                        !hewanUiState.isLoading
+                    ) {
+
+                        hewanViewModel.getAllHewan()
+
+                        backStackEntry.savedStateHandle[
+                            "refresh_hewan"
+                        ] = false
+                    }
+                }
+
+                ProfileScreen(
+                    username = uiState.username,
+
+                    userId = uiState.userId,
+
+                    hewanViewModel = hewanViewModel,
+
+                    onBeranda = {
+                        bukaBeranda()
+                    },
+
+                    onDataHewan = {
+                        bukaDataHewan()
+                    },
+
+                    onTambahHewan = {
+                        bukaTambahHewan()
+                    },
+
+                    onLogout = {
+                        logout()
+                    }
+                )
+            }
         }
     }
 }

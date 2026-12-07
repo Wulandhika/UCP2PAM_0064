@@ -16,14 +16,23 @@ import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import java.io.IOException
 
+// ==========================================
+// AUTH UI STATE
+// ==========================================
+
 data class AuthUiState(
     val isLoading: Boolean = false,
     val isLoggedIn: Boolean = false,
     val isRegistered: Boolean = false,
     val username: String = "",
     val message: String = "",
-    val error: String = ""
+    val error: String = "",
+    val userId: String = ""
 )
+
+// ==========================================
+// AUTH VIEW MODEL
+// ==========================================
 
 class AuthViewModel(
     private val repository: RepositoryTernak,
@@ -33,50 +42,88 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(
         AuthUiState(
             isLoggedIn = sessionManager.isLoggedIn(),
-            username = sessionManager.getUsername().orEmpty()
+            username = sessionManager.getUsername().orEmpty(),
+            userId = sessionManager.getUserId().orEmpty()
         )
     )
 
     val uiState = _uiState.asStateFlow()
+
+    // ======================================
+    // REGISTER
+    // ======================================
 
     fun register(
         username: String,
         email: String,
         password: String
     ) {
+
         if (_uiState.value.isLoading) return
 
-        if (username.isBlank() ||
-            email.isBlank() ||
+        val cleanUsername = username.trim()
+        val cleanEmail = email.trim()
+
+        // Validasi kolom kosong
+
+        if (
+            cleanUsername.isBlank() ||
+            cleanEmail.isBlank() ||
             password.isBlank()
         ) {
+
             showError("Semua kolom wajib diisi")
             return
         }
 
-        if (username.length < 3 || username.any { it.isWhitespace() }) {
-            showError("Username minimal 3 karakter tanpa spasi")
+        // Validasi username
+
+        if (
+            cleanUsername.length < 3 ||
+            cleanUsername.any { it.isWhitespace() }
+        ) {
+
+            showError(
+                "Username minimal 3 karakter tanpa spasi"
+            )
+
             return
         }
 
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+        // Validasi email
+
+        if (
+            !android.util.Patterns.EMAIL_ADDRESS
+                .matcher(cleanEmail)
+                .matches()
+        ) {
+
             showError("Format email tidak valid")
             return
         }
 
+        // Validasi password
+
         if (password.length < 8) {
+
             showError("Password minimal 8 karakter")
             return
         }
 
+        // Proses register
+
+        _uiState.value = AuthUiState(
+            isLoading = true
+        )
+
         viewModelScope.launch {
-            _uiState.value = AuthUiState(isLoading = true)
 
             try {
+
                 val response = repository.register(
                     RegisterRequest(
-                        username = username.trim(),
-                        email = email.trim(),
+                        username = cleanUsername,
+                        email = cleanEmail,
                         password = password
                     )
                 )
@@ -87,34 +134,85 @@ class AuthViewModel(
                 )
 
             } catch (e: CancellationException) {
+
                 throw e
+
             } catch (e: Exception) {
+
                 showError(getErrorMessage(e))
             }
         }
     }
 
+    // ======================================
+    // LOGIN
+    // ======================================
+
     fun login(
         email: String,
         password: String
     ) {
+
         if (_uiState.value.isLoading) return
 
-        if (email.isBlank() || password.isBlank()) {
-            showError("Email dan password wajib diisi")
+        val cleanEmail = email.trim()
+
+        // Validasi kolom kosong
+
+        if (
+            cleanEmail.isBlank() ||
+            password.isBlank()
+        ) {
+
+            showError(
+                "Email dan password wajib diisi"
+            )
+
             return
         }
 
+        // Validasi format email
+
+        if (
+            !android.util.Patterns.EMAIL_ADDRESS
+                .matcher(cleanEmail)
+                .matches()
+        ) {
+
+            showError("Format email tidak valid")
+            return
+        }
+
+        // Proses login
+
+        _uiState.value = AuthUiState(
+            isLoading = true
+        )
+
         viewModelScope.launch {
-            _uiState.value = AuthUiState(isLoading = true)
 
             try {
+
                 val response = repository.login(
                     LoginRequest(
-                        email = email.trim(),
+                        email = cleanEmail,
                         password = password
                     )
                 )
+
+                // Pastikan session yang diterima valid
+
+                if (
+                    response.token.isBlank() ||
+                    response.user.id.isBlank()
+                ) {
+
+                    throw IllegalStateException(
+                        "Informasi sesi login tidak valid."
+                    )
+                }
+
+                // Simpan session pengguna
 
                 sessionManager.saveSession(
                     token = response.token,
@@ -122,26 +220,78 @@ class AuthViewModel(
                     username = response.user.username
                 )
 
+                // Perbarui UI State
+
                 _uiState.value = AuthUiState(
                     isLoggedIn = true,
                     username = response.user.username,
+                    userId = response.user.id,
                     message = response.message
                 )
 
             } catch (e: CancellationException) {
+
                 throw e
+
             } catch (e: Exception) {
+
                 showError(getErrorMessage(e))
             }
         }
     }
 
+    // ======================================
+    // MENGAMBIL ID PENGGUNA
+    // ======================================
+
+    fun getCurrentUserId(): String {
+
+        return sessionManager
+            .getUserId()
+            .orEmpty()
+    }
+
+    // ======================================
+    // MENGAMBIL USERNAME
+    // ======================================
+
+    fun getCurrentUsername(): String {
+
+        return sessionManager
+            .getUsername()
+            .orEmpty()
+    }
+
+    // ======================================
+    // CEK STATUS LOGIN
+    // ======================================
+
+    fun isUserLoggedIn(): Boolean {
+
+        return sessionManager.isLoggedIn()
+    }
+
+    // ======================================
+    // LOGOUT
+    // ======================================
+
     fun logout() {
+
+        // Hapus session login
+
         sessionManager.clearSession()
+
+        // Reset seluruh state autentikasi
+
         _uiState.value = AuthUiState()
     }
 
+    // ======================================
+    // RESET PESAN
+    // ======================================
+
     fun resetMessage() {
+
         _uiState.value = _uiState.value.copy(
             message = "",
             error = "",
@@ -149,7 +299,14 @@ class AuthViewModel(
         )
     }
 
-    private fun showError(message: String) {
+    // ======================================
+    // MENAMPILKAN ERROR
+    // ======================================
+
+    private fun showError(
+        message: String
+    ) {
+
         _uiState.value = _uiState.value.copy(
             isLoading = false,
             error = message,
@@ -158,10 +315,20 @@ class AuthViewModel(
         )
     }
 
-    private fun getErrorMessage(e: Exception): String {
+    // ======================================
+    // PENANGANAN ERROR API
+    // ======================================
+
+    private fun getErrorMessage(
+        e: Exception
+    ): String {
+
         return when (e) {
+
             is HttpException -> {
+
                 try {
+
                     val body = e.response()
                         ?.errorBody()
                         ?.string()
@@ -174,14 +341,44 @@ class AuthViewModel(
                         ?: "Permintaan gagal (${e.code()})"
 
                 } catch (_: Exception) {
-                    "Permintaan gagal (${e.code()})"
+
+                    when (e.code()) {
+
+                        400 ->
+                            "Data yang dimasukkan tidak valid."
+
+                        401 ->
+                            "Email atau password salah."
+
+                        403 ->
+                            "Akses tidak diizinkan."
+
+                        404 ->
+                            "Data tidak ditemukan."
+
+                        409 ->
+                            "Username atau email sudah digunakan."
+
+                        500 ->
+                            "Terjadi kesalahan pada server."
+
+                        else ->
+                            "Permintaan gagal (${e.code()})"
+                    }
                 }
             }
 
             is IOException ->
-                "Tidak dapat terhubung ke server. Pastikan backend berjalan."
+
+                "Tidak dapat terhubung ke server. " +
+                        "Pastikan backend berjalan."
+
+            is IllegalStateException ->
+
+                e.message ?: "Informasi sesi tidak valid."
 
             else ->
+
                 "Terjadi kesalahan. Silakan coba kembali."
         }
     }
