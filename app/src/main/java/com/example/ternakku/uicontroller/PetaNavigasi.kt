@@ -10,25 +10,46 @@ import com.example.ternakku.view.LoginScreen
 import com.example.ternakku.view.RegisterScreen
 import com.example.ternakku.view.HomeScreen
 import com.example.ternakku.view.TambahHewanScreen
+import com.example.ternakku.view.DataHewanScreen
 import com.example.ternakku.viewmodel.AuthViewModel
 import com.example.ternakku.viewmodel.HewanViewModel
 import com.example.ternakku.viewmodel.ViewModelFactory
 
 // ==========================================
-// DESTINASI NAVIGASI
+// DESTINASI LOGIN
 // ==========================================
 
 object DestinasiLogin {
     const val route = "login"
 }
 
+// ==========================================
+// DESTINASI REGISTER
+// ==========================================
+
 object DestinasiRegister {
     const val route = "register"
 }
 
+// ==========================================
+// DESTINASI HOME
+// ==========================================
+
 object DestinasiHome {
     const val route = "home"
 }
+
+// ==========================================
+// DESTINASI DATA HEWAN
+// ==========================================
+
+object DestinasiDataHewan {
+    const val route = "data_hewan"
+}
+
+// ==========================================
+// DESTINASI TAMBAH HEWAN
+// ==========================================
 
 object DestinasiTambahHewan {
     const val route = "tambah_hewan"
@@ -57,14 +78,44 @@ fun PetaNavigasi(
     val startDestination = remember {
 
         if (uiState.isLoggedIn) {
+
             DestinasiHome.route
+
         } else {
+
             DestinasiLogin.route
         }
     }
 
+    // ======================================
+    // FUNGSI LOGOUT
+    // ======================================
+
+    fun logout() {
+
+        authViewModel.logout()
+
+        navController.navigate(
+            DestinasiLogin.route
+        ) {
+
+            popUpTo(
+                navController.graph.id
+            ) {
+                inclusive = false
+            }
+
+            launchSingleTop = true
+        }
+    }
+
+    // ======================================
+    // NAV HOST
+    // ======================================
+
     NavHost(
         navController = navController,
+
         startDestination = startDestination
     ) {
 
@@ -72,7 +123,9 @@ fun PetaNavigasi(
         // HALAMAN LOGIN
         // ==================================
 
-        composable(DestinasiLogin.route) {
+        composable(
+            DestinasiLogin.route
+        ) {
 
             LoginScreen(
                 authViewModel = authViewModel,
@@ -109,7 +162,9 @@ fun PetaNavigasi(
         // HALAMAN REGISTER
         // ==================================
 
-        composable(DestinasiRegister.route) {
+        composable(
+            DestinasiRegister.route
+        ) {
 
             RegisterScreen(
                 authViewModel = authViewModel,
@@ -130,7 +185,9 @@ fun PetaNavigasi(
         // HALAMAN DASHBOARD
         // ==================================
 
-        composable(DestinasiHome.route) {
+        composable(
+            DestinasiHome.route
+        ) {
 
             val hewanViewModel: HewanViewModel =
                 viewModel(
@@ -144,20 +201,7 @@ fun PetaNavigasi(
 
                 onLogout = {
 
-                    authViewModel.logout()
-
-                    navController.navigate(
-                        DestinasiLogin.route
-                    ) {
-
-                        popUpTo(
-                            DestinasiHome.route
-                        ) {
-                            inclusive = true
-                        }
-
-                        launchSingleTop = true
-                    }
+                    logout()
                 },
 
                 onTambahHewan = {
@@ -168,6 +212,59 @@ fun PetaNavigasi(
 
                         launchSingleTop = true
                     }
+                },
+
+                onDataHewan = {
+
+                    navController.navigate(
+                        DestinasiDataHewan.route
+                    ) {
+
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // ==================================
+        // HALAMAN DATA HEWAN
+        // ==================================
+
+        composable(
+            DestinasiDataHewan.route
+        ) {
+
+            val hewanViewModel: HewanViewModel =
+                viewModel(
+                    factory = factory
+                )
+
+            DataHewanScreen(
+                username = uiState.username,
+
+                hewanViewModel = hewanViewModel,
+
+                onBeranda = {
+
+                    navController.popBackStack(
+                        DestinasiHome.route,
+                        inclusive = false
+                    )
+                },
+
+                onTambahHewan = {
+
+                    navController.navigate(
+                        DestinasiTambahHewan.route
+                    ) {
+
+                        launchSingleTop = true
+                    }
+                },
+
+                onLogout = {
+
+                    logout()
                 }
             )
         }

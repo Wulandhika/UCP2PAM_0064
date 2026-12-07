@@ -17,9 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +61,6 @@ private val HomeMuted = Color(0xFF746D60)
 private val HomeRed = Color(0xFFB64036)
 private val HomeGold = Color(0xFFF1D69B)
 
-
 // ==========================================
 // HOME SCREEN
 // ==========================================
@@ -72,7 +72,8 @@ fun HomeScreen(
     onLogout: () -> Unit,
     onTambahHewan: (() -> Unit)? = null,
     onEditHewan: ((Int) -> Unit)? = null,
-    onProfileClick: (() -> Unit)? = null
+    onProfileClick: (() -> Unit)? = null,
+    onDataHewan: (() -> Unit)? = null
 ) {
 
     val uiState by hewanViewModel.uiState
@@ -80,13 +81,10 @@ fun HomeScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
 
     val snackbarHostState = remember {
         SnackbarHostState()
-    }
-
-    var selectedMenu by remember {
-        mutableStateOf("Beranda")
     }
 
     var showMenu by remember {
@@ -113,27 +111,91 @@ fun HomeScreen(
         mutableStateOf<Hewan?>(null)
     }
 
+    // ======================================
+    // FUNGSI SCROLL
+    // ======================================
+
+    fun scrollKeAtas() {
+
+        focusManager.clearFocus()
+
+        scope.launch {
+
+            if (listState.layoutInfo.totalItemsCount > 0) {
+
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
+
+    fun scrollKeBawah() {
+
+        focusManager.clearFocus()
+
+        scope.launch {
+
+            val lastIndex =
+                listState.layoutInfo.totalItemsCount - 1
+
+            if (lastIndex >= 0) {
+
+                listState.animateScrollToItem(lastIndex)
+            }
+        }
+    }
+
+    // ======================================
+    // FUNGSI NAVIGASI
+    // ======================================
+
     fun bukaProfil() {
+
+        focusManager.clearFocus()
+
         if (onProfileClick != null) {
+
             onProfileClick()
+
         } else {
+
             showProfile = true
         }
     }
 
     fun bukaDataHewan() {
-        selectedMenu = "Data Hewan"
 
-        scope.launch {
-            listState.animateScrollToItem(4)
+        focusManager.clearFocus()
+
+        if (onDataHewan != null) {
+
+            onDataHewan()
+
+        } else {
+
+            scope.launch {
+
+                if (
+                    listState.layoutInfo.totalItemsCount > 4
+                ) {
+
+                    listState.animateScrollToItem(4)
+                }
+            }
         }
     }
 
     fun bukaTambah() {
+
+        focusManager.clearFocus()
+
         if (onTambahHewan != null) {
+
             onTambahHewan()
+
         } else {
+
             scope.launch {
+
                 snackbarHostState.showSnackbar(
                     "Halaman tambah hewan belum dihubungkan."
                 )
@@ -141,12 +203,19 @@ fun HomeScreen(
         }
     }
 
+    // ======================================
+    // MEMUAT DATA HEWAN
+    // ======================================
+
     LaunchedEffect(Unit) {
+
         hewanViewModel.getAllHewan()
     }
 
     LaunchedEffect(uiState.message) {
+
         if (uiState.message.isNotBlank()) {
+
             snackbarHostState.showSnackbar(
                 uiState.message
             )
@@ -155,82 +224,146 @@ fun HomeScreen(
         }
     }
 
+    // ======================================
+    // SCAFFOLD UTAMA
+    // ======================================
+
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+
         containerColor = HomeCream,
 
         snackbarHost = {
+
             SnackbarHost(snackbarHostState)
         },
 
+        // ==================================
+        // BAGIAN BAWAH TETAP
+        // ==================================
+
         bottomBar = {
 
-            PremiumBottomNavigation(
-                selectedMenu = selectedMenu,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(HomeCream)
+            ) {
 
-                onHome = {
-                    selectedMenu = "Beranda"
+                // TOMBOL BANTU SCROLL
 
-                    scope.launch {
-                        listState.animateScrollToItem(0)
+                HomeScrollControls(
+                    canScrollUp =
+                        listState.canScrollBackward,
+
+                    canScrollDown =
+                        listState.canScrollForward,
+
+                    onScrollUp = {
+
+                        scrollKeAtas()
+                    },
+
+                    onScrollDown = {
+
+                        scrollKeBawah()
                     }
-                },
+                )
 
-                onDataHewan = {
-                    bukaDataHewan()
-                },
+                // BOTTOM NAVIGATION
 
-                onTambah = {
-                    bukaTambah()
-                },
+                PremiumBottomNavigation(
 
-                onProfile = {
-                    bukaProfil()
-                }
-            )
+                    onHome = {
+
+                        scrollKeAtas()
+                    },
+
+                    onDataHewan = {
+
+                        bukaDataHewan()
+                    },
+
+                    onTambah = {
+
+                        bukaTambah()
+                    },
+
+                    onProfile = {
+
+                        bukaProfil()
+                    }
+                )
+            }
         }
 
     ) { innerPadding ->
+
+        // ==================================
+        // AREA DASHBOARD YANG DAPAT DI-SCROLL
+        // ==================================
 
         LazyColumn(
             state = listState,
 
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+
+            userScrollEnabled = true,
 
             contentPadding = PaddingValues(
-                bottom = 0.dp
+                bottom = 16.dp
             )
         ) {
 
+            // ==================================
             // ITEM 0 - HEADER
+            // ==================================
+
             item {
 
                 PremiumFarmHeader(
                     username = username,
 
                     onMenuClick = {
+
+                        focusManager.clearFocus()
+
                         showMenu = true
                     },
 
                     onProfileClick = {
+
                         bukaProfil()
                     }
                 )
             }
 
+            // ==================================
             // ITEM 1 - RINGKASAN
+            // ==================================
+
             item {
 
                 FarmSummaryCard(
                     tersedia = uiState.totalTersedia,
+
                     terjual = uiState.totalTerjual,
+
                     isLoading = uiState.isLoading,
+
                     hasError = uiState.error.isNotBlank()
                 )
             }
 
+            // ==================================
             // ITEM 2 - STATISTIK
+            // ==================================
+
             item {
 
                 Row(
@@ -247,7 +380,9 @@ fun HomeScreen(
 
                     PremiumStatCard(
                         title = "Total Hewan",
+
                         amount = uiState.totalHewan,
+
                         iconType = "animal",
 
                         colors = listOf(
@@ -262,7 +397,9 @@ fun HomeScreen(
 
                     PremiumStatCard(
                         title = "Tersedia",
+
                         amount = uiState.totalTersedia,
+
                         iconType = "fence",
 
                         colors = listOf(
@@ -277,7 +414,9 @@ fun HomeScreen(
 
                     PremiumStatCard(
                         title = "Terjual",
+
                         amount = uiState.totalTerjual,
+
                         iconType = "cart",
 
                         colors = listOf(
@@ -292,7 +431,10 @@ fun HomeScreen(
                 }
             }
 
+            // ==================================
             // ITEM 3 - SEARCH DAN FILTER
+            // ==================================
+
             item {
 
                 Row(
@@ -311,15 +453,20 @@ fun HomeScreen(
                         value = uiState.searchQuery,
 
                         onValueChange = {
+
                             hewanViewModel.searchHewan(it)
                         },
 
                         placeholder = {
 
                             Text(
-                                text = "Cari nama atau jenis hewan...",
+                                text =
+                                    "Cari nama atau jenis hewan...",
+
                                 color = HomeMuted,
+
                                 fontSize = 12.sp,
+
                                 maxLines = 1
                             )
                         },
@@ -334,16 +481,22 @@ fun HomeScreen(
 
                         trailingIcon = {
 
-                            if (uiState.searchQuery.isNotBlank()) {
+                            if (
+                                uiState.searchQuery.isNotBlank()
+                            ) {
 
                                 IconButton(
                                     onClick = {
-                                        hewanViewModel.searchHewan("")
+
+                                        hewanViewModel
+                                            .searchHewan("")
+
+                                        focusManager.clearFocus()
                                     }
                                 ) {
 
                                     Text(
-                                        text = "\u00D7",
+                                        text = "×",
                                         color = HomeBrown,
                                         fontSize = 24.sp
                                     )
@@ -353,45 +506,78 @@ fun HomeScreen(
 
                         singleLine = true,
 
+                        keyboardOptions =
+                            androidx.compose.foundation.text
+                                .KeyboardOptions(
+                                    imeAction =
+                                        androidx.compose.ui.text.input
+                                            .ImeAction.Search
+                                ),
+
+                        keyboardActions =
+                            androidx.compose.foundation.text
+                                .KeyboardActions(
+                                    onSearch = {
+
+                                        focusManager.clearFocus()
+                                    }
+                                ),
+
                         shape = RoundedCornerShape(26.dp),
 
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = HomeGreen,
-                            unfocusedBorderColor =
-                                Color(0xFFD9D0BC),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
 
-                            focusedContainerColor = HomeWhite,
-                            unfocusedContainerColor = HomeWhite,
+                                focusedBorderColor = HomeGreen,
 
-                            focusedTextColor = HomeDark,
-                            unfocusedTextColor = HomeDark,
+                                unfocusedBorderColor =
+                                    Color(0xFFD9D0BC),
 
-                            cursorColor = HomeForest
-                        ),
+                                focusedContainerColor = HomeWhite,
+
+                                unfocusedContainerColor = HomeWhite,
+
+                                focusedTextColor = HomeDark,
+
+                                unfocusedTextColor = HomeDark,
+
+                                cursorColor = HomeForest
+                            ),
 
                         modifier = Modifier.weight(1f)
                     )
 
+                    // TOMBOL FILTER
+
                     Surface(
                         modifier = Modifier.size(52.dp),
+
                         shape = RoundedCornerShape(18.dp),
+
                         color = HomeLime
                     ) {
 
                         IconButton(
                             onClick = {
+
+                                focusManager.clearFocus()
+
                                 showFilter = !showFilter
                             }
                         ) {
 
                             PremiumFarmIcon(
                                 type = "filter",
+
                                 color = HomeForest,
+
                                 modifier = Modifier.size(26.dp)
                             )
                         }
                     }
                 }
+
+                // PILIHAN STATUS
 
                 if (
                     showFilter ||
@@ -421,22 +607,29 @@ fun HomeScreen(
                                     uiState.filterStatus == value,
 
                                 onClick = {
+
+                                    focusManager.clearFocus()
+
                                     hewanViewModel
                                         .filterByStatus(value)
                                 },
 
                                 label = {
+
                                     Text(
                                         text = label,
+
                                         fontSize = 12.sp
                                     )
                                 },
 
-                                shape = RoundedCornerShape(20.dp),
+                                shape =
+                                    RoundedCornerShape(20.dp),
 
                                 colors =
                                     FilterChipDefaults
                                         .filterChipColors(
+
                                             selectedContainerColor =
                                                 HomeForest,
 
@@ -452,7 +645,10 @@ fun HomeScreen(
                 }
             }
 
+            // ==================================
             // ITEM 4 - JUDUL DATA HEWAN
+            // ==================================
+
             item {
 
                 Row(
@@ -469,6 +665,7 @@ fun HomeScreen(
 
                     PremiumLeaves(
                         modifier = Modifier.size(30.dp),
+
                         color = HomeGreen
                     )
 
@@ -482,14 +679,20 @@ fun HomeScreen(
 
                         Text(
                             text = "Data Hewan",
+
                             color = HomeDark,
+
                             fontSize = 22.sp,
+
                             fontWeight = FontWeight.Bold
                         )
 
                         Text(
-                            text = "${uiState.filteredHewan.size} hewan ditemukan",
+                            text =
+                                "${uiState.filteredHewan.size} hewan ditemukan",
+
                             color = HomeMuted,
+
                             fontSize = 11.sp
                         )
                     }
@@ -498,23 +701,28 @@ fun HomeScreen(
                         enabled = !uiState.isLoading,
 
                         onClick = {
-                            hewanViewModel.searchHewan("")
-                            hewanViewModel.filterByStatus("semua")
-                            hewanViewModel.getAllHewan()
+
+                            bukaDataHewan()
                         }
                     ) {
 
                         Text(
-                            text = "Lihat Semua \u2192",
+                            text = "Lihat Semua →",
+
                             color = HomeBrown,
+
                             fontWeight = FontWeight.Medium,
+
                             fontSize = 12.sp
                         )
                     }
                 }
             }
 
+            // ==================================
             // LOADING
+            // ==================================
+
             if (uiState.isLoading) {
 
                 item {
@@ -524,7 +732,8 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .padding(24.dp),
 
-                        contentAlignment = Alignment.Center
+                        contentAlignment =
+                            Alignment.Center
                     ) {
 
                         CircularProgressIndicator(
@@ -534,7 +743,10 @@ fun HomeScreen(
                 }
             }
 
-            // ERROR
+            // ==================================
+            // PESAN ERROR
+            // ==================================
+
             if (uiState.error.isNotBlank()) {
 
                 item {
@@ -547,6 +759,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(18.dp),
 
                         colors = CardDefaults.cardColors(
+
                             containerColor =
                                 HomeRed.copy(alpha = 0.08f)
                         )
@@ -558,6 +771,7 @@ fun HomeScreen(
 
                             Text(
                                 text = uiState.error,
+
                                 color = HomeRed
                             )
 
@@ -565,12 +779,16 @@ fun HomeScreen(
                                 enabled = !uiState.isLoading,
 
                                 onClick = {
+
+                                    focusManager.clearFocus()
+
                                     hewanViewModel.getAllHewan()
                                 }
                             ) {
 
                                 Text(
                                     text = "Coba Lagi",
+
                                     color = HomeForest
                                 )
                             }
@@ -579,12 +797,19 @@ fun HomeScreen(
                 }
             }
 
-            // DATA HEWAN
+            // ==================================
+            // KATALOG HEWAN HORIZONTAL
+            // ==================================
+
             if (uiState.filteredHewan.isNotEmpty()) {
 
                 item {
 
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+
+                        userScrollEnabled = true,
+
                         contentPadding = PaddingValues(
                             horizontal = 16.dp
                         ),
@@ -595,6 +820,7 @@ fun HomeScreen(
 
                         items(
                             items = uiState.filteredHewan,
+
                             key = { it.id }
 
                         ) { hewan ->
@@ -603,6 +829,9 @@ fun HomeScreen(
                                 hewan = hewan,
 
                                 onClick = {
+
+                                    focusManager.clearFocus()
+
                                     detailHewan = hewan
                                 }
                             )
@@ -614,17 +843,26 @@ fun HomeScreen(
                     )
 
                     Text(
-                        text = "Geser untuk melihat hewan lainnya",
+                        text =
+                            "Geser ke samping untuk melihat hewan lainnya",
+
                         color = HomeMuted,
+
                         fontSize = 11.sp,
+
                         textAlign = TextAlign.Center,
 
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
                     )
                 }
             }
 
+            // ==================================
             // DATA KOSONG
+            // ==================================
+
             if (
                 !uiState.isLoading &&
                 uiState.error.isBlank() &&
@@ -634,29 +872,48 @@ fun HomeScreen(
                 item {
 
                     PremiumEmptyAnimal(
+
                         isSearching =
                             uiState.searchQuery.isNotBlank() ||
                                     uiState.filterStatus != "semua",
 
                         onTambah = {
+
                             bukaTambah()
+                        },
+
+                        onReset = {
+
+                            focusManager.clearFocus()
+
+                            hewanViewModel.searchHewan("")
+
+                            hewanViewModel.filterByStatus(
+                                "semua"
+                            )
                         }
                     )
                 }
             }
 
+            // ==================================
             // FOOTER
+            // ==================================
+
             item {
 
                 Spacer(
-                    modifier = Modifier.height(18.dp)
+                    modifier = Modifier.height(20.dp)
                 )
 
                 PremiumFarmFooter()
+
+                Spacer(
+                    modifier = Modifier.height(8.dp)
+                )
             }
         }
     }
-
 
     // ==========================================
     // DIALOG MENU
@@ -666,6 +923,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = {
+
                 showMenu = false
             },
 
@@ -675,7 +933,9 @@ fun HomeScreen(
 
                 Text(
                     text = "Menu TernakKU",
+
                     color = HomeForest,
+
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -686,52 +946,64 @@ fun HomeScreen(
 
                     TextButton(
                         onClick = {
+
                             showMenu = false
+
                             bukaDataHewan()
                         }
                     ) {
 
                         Text(
                             text = "Data Hewan",
+
                             color = HomeForest
                         )
                     }
 
                     TextButton(
                         onClick = {
+
                             showMenu = false
+
                             bukaTambah()
                         }
                     ) {
 
                         Text(
                             text = "Tambah Hewan",
+
                             color = HomeForest
                         )
                     }
 
                     TextButton(
                         onClick = {
+
                             showMenu = false
+
                             bukaProfil()
                         }
                     ) {
 
                         Text(
                             text = "Profil Saya",
+
                             color = HomeForest
                         )
                     }
 
                     TextButton(
                         onClick = {
+
                             showMenu = false
+
                             logoutDialog = true
                         }
                     ) {
 
                         Text(
                             text = "Keluar Akun",
+
                             color = HomeRed
                         )
                     }
@@ -742,12 +1014,14 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         showMenu = false
                     }
                 ) {
 
                     Text(
                         text = "Tutup",
+
                         color = HomeBrown
                     )
                 }
@@ -755,15 +1029,15 @@ fun HomeScreen(
         )
     }
 
-
     // ==========================================
-    // PROFIL SEMENTARA
+    // DIALOG PROFIL SEMENTARA
     // ==========================================
 
     if (showProfile) {
 
         AlertDialog(
             onDismissRequest = {
+
                 showProfile = false
             },
 
@@ -773,7 +1047,9 @@ fun HomeScreen(
 
                 Text(
                     text = "Profil Saya",
+
                     color = HomeForest,
+
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -812,14 +1088,19 @@ fun HomeScreen(
 
                     Text(
                         text = username,
+
                         fontSize = 21.sp,
+
                         fontWeight = FontWeight.Bold,
+
                         color = HomeForest
                     )
 
                     Text(
                         text = "Pengguna TernakKU",
+
                         color = HomeMuted,
+
                         fontSize = 13.sp
                     )
                 }
@@ -829,13 +1110,16 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         showProfile = false
+
                         logoutDialog = true
                     }
                 ) {
 
                     Text(
                         text = "Keluar Akun",
+
                         color = HomeRed
                     )
                 }
@@ -845,19 +1129,20 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         showProfile = false
                     }
                 ) {
 
                     Text(
                         text = "Tutup",
+
                         color = HomeForest
                     )
                 }
             }
         )
     }
-
 
     // ==========================================
     // DETAIL HEWAN
@@ -867,6 +1152,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = {
+
                 detailHewan = null
             },
 
@@ -876,7 +1162,9 @@ fun HomeScreen(
 
                 Text(
                     text = hewan.nama,
+
                     color = HomeForest,
+
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -908,7 +1196,20 @@ fun HomeScreen(
                     )
 
                     Text(
+                        text = "ID Hewan: ${hewan.id}",
+
+                        color = HomeMuted,
+
+                        fontSize = 12.sp
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
+                    )
+
+                    Text(
                         text = "Jenis: ${hewan.jenis}",
+
                         color = HomeDark
                     )
 
@@ -917,9 +1218,28 @@ fun HomeScreen(
                     )
 
                     Text(
+                        text = "Tanggal lahir: ${
+                            hewan.tanggal_lahir
+                                ?.take(10)
+                                ?: "Belum diisi"
+                        }",
+
+                        color = HomeMuted,
+
+                        fontSize = 13.sp
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
+                    )
+
+                    Text(
                         text = formatHomeRupiah(hewan.harga),
+
                         fontSize = 22.sp,
+
                         color = HomeBrown,
+
                         fontWeight = FontWeight.Bold
                     )
 
@@ -929,6 +1249,7 @@ fun HomeScreen(
 
                     Text(
                         text = "Status: ${hewan.status}",
+
                         color = HomeForest
                     )
 
@@ -953,16 +1274,26 @@ fun HomeScreen(
                                         !uiState.isLoading,
 
                             onClick = {
+
                                 detailHewan = null
+
                                 onEditHewan?.invoke(hewan.id)
                             }
                         ) {
 
                             Text(
                                 text = "Edit",
+
                                 color = if (
                                     onEditHewan != null
-                                ) HomeBrown else HomeMuted
+                                ) {
+
+                                    HomeBrown
+
+                                } else {
+
+                                    HomeMuted
+                                }
                             )
                         }
 
@@ -970,13 +1301,16 @@ fun HomeScreen(
                             enabled = !uiState.isLoading,
 
                             onClick = {
+
                                 detailHewan = null
+
                                 hapusHewan = hewan
                             }
                         ) {
 
                             Text(
                                 text = "Hapus",
+
                                 color = HomeRed
                             )
                         }
@@ -988,19 +1322,20 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         detailHewan = null
                     }
                 ) {
 
                     Text(
                         text = "Tutup",
+
                         color = HomeForest
                     )
                 }
             }
         )
     }
-
 
     // ==========================================
     // KONFIRMASI HAPUS
@@ -1010,6 +1345,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = {
+
                 hapusHewan = null
             },
 
@@ -1019,7 +1355,9 @@ fun HomeScreen(
 
                 Text(
                     text = "Hapus Hewan?",
+
                     color = HomeRed,
+
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -1027,7 +1365,9 @@ fun HomeScreen(
             text = {
 
                 Text(
-                    text = "Yakin ingin menghapus ${hewan.nama}? Data yang dihapus tidak dapat dikembalikan.",
+                    text =
+                        "Yakin ingin menghapus ${hewan.nama}? Data yang dihapus tidak dapat dikembalikan.",
+
                     color = HomeMuted
                 )
             },
@@ -1038,7 +1378,11 @@ fun HomeScreen(
                     enabled = !uiState.isLoading,
 
                     onClick = {
-                        hewanViewModel.deleteHewan(hewan.id)
+
+                        hewanViewModel.deleteHewan(
+                            hewan.id
+                        )
+
                         hapusHewan = null
                     },
 
@@ -1055,19 +1399,20 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         hapusHewan = null
                     }
                 ) {
 
                     Text(
                         text = "Batal",
+
                         color = HomeForest
                     )
                 }
             }
         )
     }
-
 
     // ==========================================
     // KONFIRMASI LOGOUT
@@ -1077,6 +1422,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = {
+
                 logoutDialog = false
             },
 
@@ -1086,7 +1432,9 @@ fun HomeScreen(
 
                 Text(
                     text = "Keluar Akun?",
+
                     color = HomeForest,
+
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -1094,7 +1442,9 @@ fun HomeScreen(
             text = {
 
                 Text(
-                    text = "Apakah kamu yakin ingin keluar dari akun TernakKU?",
+                    text =
+                        "Apakah kamu yakin ingin keluar dari akun TernakKU?",
+
                     color = HomeMuted
                 )
             },
@@ -1103,7 +1453,11 @@ fun HomeScreen(
 
                 Button(
                     onClick = {
+
                         logoutDialog = false
+
+                        focusManager.clearFocus()
+
                         onLogout()
                     },
 
@@ -1120,12 +1474,14 @@ fun HomeScreen(
 
                 TextButton(
                     onClick = {
+
                         logoutDialog = false
                     }
                 ) {
 
                     Text(
                         text = "Batal",
+
                         color = HomeForest
                     )
                 }
@@ -1134,6 +1490,160 @@ fun HomeScreen(
     }
 }
 
+// ==========================================
+// TOMBOL BANTU SCROLL
+// ==========================================
+
+@Composable
+private fun HomeScrollControls(
+    canScrollUp: Boolean,
+    canScrollDown: Boolean,
+    onScrollUp: () -> Unit,
+    onScrollDown: () -> Unit
+) {
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = 14.dp,
+                vertical = 4.dp
+            ),
+
+        horizontalArrangement =
+            Arrangement.SpaceBetween,
+
+        verticalAlignment =
+            Alignment.CenterVertically
+    ) {
+
+        Surface(
+            color = if (canScrollUp) {
+
+                HomeLime
+
+            } else {
+
+                HomeCream
+            },
+
+            shape = RoundedCornerShape(18.dp),
+
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(
+                    enabled = canScrollUp,
+
+                    onClick = onScrollUp
+                )
+        ) {
+
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = 13.dp,
+                    vertical = 8.dp
+                ),
+
+                verticalAlignment =
+                    Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = "↑",
+
+                    color = HomeForest,
+
+                    fontWeight = FontWeight.Bold,
+
+                    fontSize = 17.sp
+                )
+
+                Spacer(
+                    modifier = Modifier.width(5.dp)
+                )
+
+                Text(
+                    text = "Atas",
+
+                    color = if (canScrollUp) {
+                        HomeForest
+                    } else {
+                        HomeMuted
+                    },
+
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Text(
+            text = "Geser halaman",
+
+            color = HomeMuted,
+
+            fontSize = 10.sp
+        )
+
+        Surface(
+            color = if (canScrollDown) {
+
+                HomeLime
+
+            } else {
+
+                HomeCream
+            },
+
+            shape = RoundedCornerShape(18.dp),
+
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(
+                    enabled = canScrollDown,
+
+                    onClick = onScrollDown
+                )
+        ) {
+
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = 13.dp,
+                    vertical = 8.dp
+                ),
+
+                verticalAlignment =
+                    Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = "Bawah",
+
+                    color = if (canScrollDown) {
+                        HomeForest
+                    } else {
+                        HomeMuted
+                    },
+
+                    fontSize = 11.sp
+                )
+
+                Spacer(
+                    modifier = Modifier.width(5.dp)
+                )
+
+                Text(
+                    text = "↓",
+
+                    color = HomeForest,
+
+                    fontWeight = FontWeight.Bold,
+
+                    fontSize = 17.sp
+                )
+            }
+        }
+    }
+}
 
 // ==========================================
 // BENTUK HEADER LOGO MELENGKUNG
@@ -1177,7 +1687,6 @@ private class LogoCurveShape : Shape {
     }
 }
 
-
 // ==========================================
 // BENTUK GELOMBANG HIJAU
 // ==========================================
@@ -1210,6 +1719,7 @@ private class GreetingWaveShape : Shape {
             )
 
             lineTo(w, h)
+
             lineTo(0f, h)
 
             close()
@@ -1218,7 +1728,6 @@ private class GreetingWaveShape : Shape {
         return Outline.Generic(path)
     }
 }
-
 
 // ==========================================
 // HEADER MODERN FARM PREMIUM
@@ -1238,7 +1747,8 @@ private fun PremiumFarmHeader(
             .background(HomeCream)
     ) {
 
-        // Foto kandang sapi
+        // BANNER KANDANG SAPI
+
         Image(
             painter = painterResource(
                 R.drawable.dashboard_banner
@@ -1254,7 +1764,8 @@ private fun PremiumFarmHeader(
                 .align(Alignment.TopCenter)
         )
 
-        // Lengkungan krem di belakang logo
+        // LENGKUNGAN LOGO
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1271,7 +1782,8 @@ private fun PremiumFarmHeader(
                 .background(HomeCream)
         )
 
-        // Dekorasi daun kiri
+        // DEKORASI DAUN
+
         PremiumLeaves(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -1280,17 +1792,18 @@ private fun PremiumFarmHeader(
             color = HomeForest
         )
 
-        // Dekorasi daun kanan
         PremiumLeaves(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .size(95.dp),
 
             color = HomeGreen,
+
             mirrored = true
         )
 
-        // Logo asli TernakKU
+        // LOGO TERNAKKU
+
         Image(
             painter = painterResource(
                 R.drawable.ternak_logo
@@ -1306,7 +1819,8 @@ private fun PremiumFarmHeader(
                 .height(100.dp)
         )
 
-        // Tombol menu
+        // TOMBOL MENU
+
         Surface(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -1314,7 +1828,9 @@ private fun PremiumFarmHeader(
                 .size(43.dp),
 
             color = HomeCream,
+
             shape = CircleShape,
+
             shadowElevation = 3.dp
         ) {
 
@@ -1324,12 +1840,14 @@ private fun PremiumFarmHeader(
 
                 PremiumFarmIcon(
                     type = "menu",
+
                     color = HomeForest
                 )
             }
         }
 
-        // Tombol profil
+        // TOMBOL PROFIL
+
         Surface(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -1337,7 +1855,9 @@ private fun PremiumFarmHeader(
                 .size(43.dp),
 
             color = HomeCream,
+
             shape = CircleShape,
+
             shadowElevation = 3.dp
         ) {
 
@@ -1347,12 +1867,14 @@ private fun PremiumFarmHeader(
 
                 PremiumFarmIcon(
                     type = "profile",
+
                     color = HomeBrown
                 )
             }
         }
 
-        // Gelombang warna emas
+        // GELOMBANG EMAS
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1362,7 +1884,8 @@ private fun PremiumFarmHeader(
                 .background(HomeGold)
         )
 
-        // Gelombang hijau muda
+        // GELOMBANG HIJAU MUDA
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1372,7 +1895,8 @@ private fun PremiumFarmHeader(
                 .background(HomeLeaf)
         )
 
-        // Gelombang hijau utama
+        // GELOMBANG HIJAU TUA
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1399,7 +1923,8 @@ private fun PremiumFarmHeader(
             mirrored = true
         )
 
-        // Avatar dan sapaan
+        // AVATAR DAN SAPAAN
+
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1431,6 +1956,7 @@ private fun PremiumFarmHeader(
                         CircleShape
                     )
                     .clickable {
+
                         onProfileClick()
                     }
             )
@@ -1445,10 +1971,15 @@ private fun PremiumFarmHeader(
 
                 Text(
                     text = "Halo, $username!",
+
                     fontSize = 23.sp,
+
                     fontWeight = FontWeight.Bold,
+
                     color = HomeWhite,
+
                     maxLines = 1,
+
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -1458,7 +1989,9 @@ private fun PremiumFarmHeader(
 
                 Text(
                     text = "Selamat datang di TernakKU",
+
                     color = HomeCream,
+
                     fontSize = 12.sp
                 )
             }
@@ -1466,9 +1999,8 @@ private fun PremiumFarmHeader(
     }
 }
 
-
 // ==========================================
-// KARTU RINGKASAN PETERNAKAN
+// RINGKASAN PETERNAKAN
 // ==========================================
 
 @Composable
@@ -1515,12 +2047,15 @@ private fun FarmSummaryCard(
                     )
                     .background(HomeGold),
 
-                contentAlignment = Alignment.Center
+                contentAlignment =
+                    Alignment.Center
             ) {
 
                 PremiumFarmIcon(
                     type = "barn",
+
                     color = HomeBrown,
+
                     modifier = Modifier.size(29.dp)
                 )
             }
@@ -1535,8 +2070,11 @@ private fun FarmSummaryCard(
 
                 Text(
                     text = "Ringkasan Peternakan",
+
                     fontSize = 15.sp,
+
                     color = HomeForest,
+
                     fontWeight = FontWeight.Bold
                 )
 
@@ -1546,6 +2084,7 @@ private fun FarmSummaryCard(
 
                 Text(
                     text = when {
+
                         isLoading ->
                             "Memuat data peternakan..."
 
@@ -1557,6 +2096,7 @@ private fun FarmSummaryCard(
                     },
 
                     color = HomeMuted,
+
                     fontSize = 11.sp
                 )
             }
@@ -1567,29 +2107,40 @@ private fun FarmSummaryCard(
                     .clip(CircleShape)
                     .background(
                         if (hasError) {
+
                             HomeRed.copy(alpha = 0.15f)
+
                         } else {
+
                             HomeLime
                         }
                     ),
 
-                contentAlignment = Alignment.Center
+                contentAlignment =
+                    Alignment.Center
             ) {
 
                 Text(
                     text = when {
+
                         isLoading -> "..."
+
                         hasError -> "!"
-                        else -> "\u2713"
+
+                        else -> "✓"
                     },
 
                     color = if (hasError) {
+
                         HomeRed
+
                     } else {
+
                         HomeForest
                     },
 
                     fontWeight = FontWeight.Bold,
+
                     fontSize = 19.sp
                 )
             }
@@ -1597,9 +2148,8 @@ private fun FarmSummaryCard(
     }
 }
 
-
 // ==========================================
-// KARTU STATISTIK PREMIUM
+// KARTU STATISTIK
 // ==========================================
 
 @Composable
@@ -1638,7 +2188,8 @@ private fun PremiumStatCard(
                 .fillMaxSize()
                 .padding(10.dp),
 
-            verticalArrangement = Arrangement.Center
+            verticalArrangement =
+                Arrangement.Center
         ) {
 
             Row(
@@ -1648,7 +2199,9 @@ private fun PremiumStatCard(
 
                 PremiumFarmIcon(
                     type = iconType,
+
                     color = textColor,
+
                     modifier = Modifier.size(21.dp)
                 )
 
@@ -1658,11 +2211,17 @@ private fun PremiumStatCard(
 
                 Text(
                     text = title,
+
                     color = textColor,
+
                     fontSize = 10.sp,
+
                     fontWeight = FontWeight.Medium,
+
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+
+                    overflow =
+                        TextOverflow.Ellipsis
                 )
             }
 
@@ -1677,9 +2236,13 @@ private fun PremiumStatCard(
 
                 Text(
                     text = amount.toString(),
+
                     fontSize = 28.sp,
+
                     fontWeight = FontWeight.Bold,
+
                     color = textColor,
+
                     maxLines = 1,
 
                     modifier = Modifier.weight(
@@ -1694,7 +2257,9 @@ private fun PremiumStatCard(
 
                 Text(
                     text = "ekor",
+
                     fontSize = 10.sp,
+
                     color = textColor
                 )
             }
@@ -1702,9 +2267,8 @@ private fun PremiumStatCard(
     }
 }
 
-
 // ==========================================
-// KARTU KATALOG HEWAN
+// KARTU HEWAN
 // ==========================================
 
 @Composable
@@ -1722,6 +2286,7 @@ private fun PremiumAnimalCard(
         modifier = Modifier
             .width(150.dp)
             .clickable {
+
                 onClick()
             },
 
@@ -1765,8 +2330,11 @@ private fun PremiumAnimalCard(
                     .padding(6.dp),
 
                 color = if (tersedia) {
+
                     HomeLime
+
                 } else {
+
                     HomeGold
                 },
 
@@ -1775,16 +2343,21 @@ private fun PremiumAnimalCard(
 
                 Text(
                     text = hewan.status.replaceFirstChar {
+
                         it.uppercase()
                     },
 
                     color = if (tersedia) {
+
                         HomeForest
+
                     } else {
+
                         HomeBrown
                     },
 
                     fontWeight = FontWeight.Bold,
+
                     fontSize = 9.sp,
 
                     modifier = Modifier.padding(
@@ -1804,17 +2377,26 @@ private fun PremiumAnimalCard(
 
             Text(
                 text = hewan.nama,
+
                 color = HomeDark,
+
                 fontSize = 15.sp,
+
                 fontWeight = FontWeight.Bold,
+
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+
+                overflow =
+                    TextOverflow.Ellipsis
             )
 
             Text(
                 text = hewan.jenis,
+
                 color = HomeMuted,
+
                 fontSize = 11.sp,
+
                 maxLines = 1
             )
 
@@ -1831,8 +2413,11 @@ private fun PremiumAnimalCard(
 
                 Text(
                     text = formatHomeRupiah(hewan.harga),
+
                     color = HomeBrown,
+
                     fontWeight = FontWeight.Bold,
+
                     fontSize = 12.sp,
 
                     modifier = Modifier.weight(1f),
@@ -1846,13 +2431,17 @@ private fun PremiumAnimalCard(
                         .clip(CircleShape)
                         .background(HomeLime),
 
-                    contentAlignment = Alignment.Center
+                    contentAlignment =
+                        Alignment.Center
                 ) {
 
                     Text(
-                        text = "\u203A",
+                        text = "›",
+
                         fontSize = 23.sp,
+
                         color = HomeForest,
+
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1861,7 +2450,6 @@ private fun PremiumAnimalCard(
     }
 }
 
-
 // ==========================================
 // TAMPILAN DATA KOSONG
 // ==========================================
@@ -1869,7 +2457,8 @@ private fun PremiumAnimalCard(
 @Composable
 private fun PremiumEmptyAnimal(
     isSearching: Boolean,
-    onTambah: () -> Unit
+    onTambah: () -> Unit,
+    onReset: () -> Unit
 ) {
 
     Column(
@@ -1907,13 +2496,18 @@ private fun PremiumEmptyAnimal(
 
         Text(
             text = if (isSearching) {
+
                 "Hewan Tidak Ditemukan"
+
             } else {
+
                 "Belum Ada Data Hewan"
             },
 
             color = HomeForest,
+
             fontWeight = FontWeight.Bold,
+
             fontSize = 17.sp
         )
 
@@ -1923,39 +2517,56 @@ private fun PremiumEmptyAnimal(
 
         Text(
             text = if (isSearching) {
+
                 "Coba gunakan kata kunci lainnya."
+
             } else {
+
                 "Tambahkan hewan ternak pertamamu."
             },
 
             color = HomeMuted,
+
             fontSize = 12.sp,
+
             textAlign = TextAlign.Center
         )
 
-        if (!isSearching) {
+        Spacer(
+            modifier = Modifier.height(10.dp)
+        )
 
-            Spacer(
-                modifier = Modifier.height(10.dp)
+        Button(
+            onClick = if (isSearching) {
+
+                onReset
+
+            } else {
+
+                onTambah
+            },
+
+            shape = RoundedCornerShape(18.dp),
+
+            colors = ButtonDefaults.buttonColors(
+                containerColor = HomeForest,
+                contentColor = HomeWhite
             )
+        ) {
 
-            Button(
-                onClick = onTambah,
+            Text(
+                text = if (isSearching) {
 
-                shape = RoundedCornerShape(18.dp),
+                    "Reset Filter"
 
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = HomeForest,
-                    contentColor = HomeWhite
-                )
-            ) {
+                } else {
 
-                Text("+ Tambah Hewan")
-            }
+                    "+ Tambah Hewan"
+                }
+            )
         }
     }
 }
-
 
 // ==========================================
 // FOOTER PETERNAKAN
@@ -1984,14 +2595,18 @@ private fun PremiumFarmFooter() {
 
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(55.dp)
+                .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             HomeCream,
-                            HomeCream.copy(alpha = 0.6f),
+
+                            HomeCream.copy(
+                                alpha = 0.6f
+                            ),
+
                             Color.Transparent
                         )
                     )
@@ -2000,14 +2615,12 @@ private fun PremiumFarmFooter() {
     }
 }
 
-
 // ==========================================
 // BOTTOM NAVIGATION
 // ==========================================
 
 @Composable
 private fun PremiumBottomNavigation(
-    selectedMenu: String,
     onHome: () -> Unit,
     onDataHewan: () -> Unit,
     onTambah: () -> Unit,
@@ -2041,39 +2654,58 @@ private fun PremiumBottomNavigation(
 
             PremiumNavItem(
                 label = "Beranda",
+
                 iconType = "home",
-                selected = selectedMenu == "Beranda",
+
+                selected = true,
+
                 onClick = onHome,
+
                 modifier = Modifier.weight(1f)
             )
 
             PremiumNavItem(
                 label = "Data Hewan",
+
                 iconType = "animal",
-                selected = selectedMenu == "Data Hewan",
+
+                selected = false,
+
                 onClick = onDataHewan,
+
                 modifier = Modifier.weight(1f)
             )
 
             PremiumNavItem(
                 label = "Tambah",
+
                 iconType = "plus",
+
                 selected = false,
+
                 onClick = onTambah,
+
                 modifier = Modifier.weight(1f)
             )
 
             PremiumNavItem(
                 label = "Profil",
+
                 iconType = "profile",
+
                 selected = false,
+
                 onClick = onProfile,
+
                 modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
+// ==========================================
+// ITEM BOTTOM NAVIGATION
+// ==========================================
 
 @Composable
 private fun PremiumNavItem(
@@ -2085,8 +2717,11 @@ private fun PremiumNavItem(
 ) {
 
     val contentColor = if (selected) {
+
         HomeForest
+
     } else {
+
         HomeCream
     }
 
@@ -2097,12 +2732,16 @@ private fun PremiumNavItem(
             )
             .background(
                 if (selected) {
+
                     HomeLime
+
                 } else {
+
                     Color.Transparent
                 }
             )
             .clickable {
+
                 onClick()
             }
             .padding(
@@ -2116,7 +2755,9 @@ private fun PremiumNavItem(
 
         PremiumFarmIcon(
             type = iconType,
+
             color = contentColor,
+
             modifier = Modifier.size(25.dp)
         )
 
@@ -2126,18 +2767,24 @@ private fun PremiumNavItem(
 
         Text(
             text = label,
+
             color = contentColor,
+
             fontSize = 11.sp,
+
             fontWeight = if (selected) {
+
                 FontWeight.Bold
+
             } else {
+
                 FontWeight.Medium
             },
+
             maxLines = 1
         )
     }
 }
-
 
 // ==========================================
 // DEKORASI DAUN
@@ -2158,8 +2805,11 @@ private fun PremiumLeaves(
         fun x(value: Float): Float {
 
             return if (mirrored) {
+
                 w * (1f - value)
+
             } else {
+
                 w * value
             }
         }
@@ -2176,7 +2826,9 @@ private fun PremiumLeaves(
 
         drawPath(
             path = stem,
+
             color = color,
+
             style = Stroke(2.dp.toPx())
         )
 
@@ -2250,26 +2902,29 @@ private fun PremiumLeaves(
 
         drawPath(
             path = leaf1,
+
             color = color.copy(alpha = 0.90f)
         )
 
         drawPath(
             path = leaf2,
+
             color = color.copy(alpha = 0.65f)
         )
 
         drawPath(
             path = leaf3,
+
             color = color.copy(alpha = 0.80f)
         )
 
         drawPath(
             path = leaf4,
+
             color = color.copy(alpha = 0.55f)
         )
     }
 }
-
 
 // ==========================================
 // IKON CUSTOM MODERN FARM
@@ -2299,27 +2954,48 @@ private fun PremiumFarmIcon(
             )
         }
 
+        fun line(
+            x1: Float,
+            y1: Float,
+            x2: Float,
+            y2: Float
+        ) {
+
+            drawLine(
+                color = color,
+
+                start = point(x1, y1),
+
+                end = point(x2, y2),
+
+                strokeWidth = stroke
+            )
+        }
+
         when (type) {
 
             // SEARCH
+
             "search" -> {
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.28f,
+
                     center = point(0.40f, 0.40f),
+
                     style = Stroke(stroke)
                 )
 
-                drawLine(
-                    color = color,
-                    start = point(0.61f, 0.61f),
-                    end = point(0.88f, 0.88f),
-                    strokeWidth = stroke
+                line(
+                    0.61f, 0.61f,
+                    0.88f, 0.88f
                 )
             }
 
             // MENU
+
             "menu" -> {
 
                 listOf(
@@ -2328,16 +3004,15 @@ private fun PremiumFarmIcon(
                     0.75f
                 ).forEach { y ->
 
-                    drawLine(
-                        color = color,
-                        start = point(0.12f, y),
-                        end = point(0.88f, y),
-                        strokeWidth = stroke
+                    line(
+                        0.12f, y,
+                        0.88f, y
                     )
                 }
             }
 
             // FILTER
+
             "filter" -> {
 
                 val path = Path().apply {
@@ -2359,18 +3034,24 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = path,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
             }
 
             // PROFIL
+
             "profile" -> {
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.18f,
+
                     center = point(0.5f, 0.25f),
+
                     style = Stroke(stroke)
                 )
 
@@ -2393,37 +3074,40 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = body,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
             }
 
             // TAMBAH
+
             "plus" -> {
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.43f,
+
                     center = point(0.50f, 0.50f),
+
                     style = Stroke(stroke)
                 )
 
-                drawLine(
-                    color = color,
-                    start = point(0.50f, 0.25f),
-                    end = point(0.50f, 0.75f),
-                    strokeWidth = stroke
+                line(
+                    0.50f, 0.25f,
+                    0.50f, 0.75f
                 )
 
-                drawLine(
-                    color = color,
-                    start = point(0.25f, 0.50f),
-                    end = point(0.75f, 0.50f),
-                    strokeWidth = stroke
+                line(
+                    0.25f, 0.50f,
+                    0.75f, 0.50f
                 )
             }
 
-            // BERANDA
+            // BERANDA DAN KANDANG
+
             "home", "barn" -> {
 
                 val house = Path().apply {
@@ -2447,22 +3131,31 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = house,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
 
                 drawRect(
                     color = color,
-                    topLeft = point(0.40f, 0.57f),
+
+                    topLeft = point(
+                        0.40f,
+                        0.57f
+                    ),
+
                     size = Size(
                         w * 0.20f,
                         h * 0.35f
                     ),
+
                     style = Stroke(stroke)
                 )
             }
 
             // PAGAR
+
             "fence" -> {
 
                 listOf(
@@ -2473,8 +3166,11 @@ private fun PremiumFarmIcon(
 
                     drawLine(
                         color = color,
+
                         start = point(x, 0.10f),
+
                         end = point(x, 0.90f),
+
                         strokeWidth = stroke * 1.6f
                     )
                 }
@@ -2486,14 +3182,18 @@ private fun PremiumFarmIcon(
 
                     drawLine(
                         color = color,
+
                         start = point(0.06f, y),
+
                         end = point(0.94f, y),
+
                         strokeWidth = stroke * 1.6f
                     )
                 }
             }
 
             // KERANJANG PENJUALAN
+
             "cart" -> {
 
                 val cart = Path().apply {
@@ -2513,24 +3213,31 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = cart,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.065f,
+
                     center = point(0.39f, 0.87f)
                 )
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.065f,
+
                     center = point(0.77f, 0.87f)
                 )
             }
 
-            // IKON KEPALA SAPI
+            // IKON HEWAN
+
             "animal" -> {
 
                 val head = Path().apply {
@@ -2559,7 +3266,9 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = head,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
 
@@ -2582,14 +3291,19 @@ private fun PremiumFarmIcon(
 
                 drawPath(
                     path = horns,
+
                     color = color,
+
                     style = Stroke(stroke)
                 )
 
                 drawRoundRect(
                     color = color,
 
-                    topLeft = point(0.35f, 0.66f),
+                    topLeft = point(
+                        0.35f,
+                        0.66f
+                    ),
 
                     size = Size(
                         w * 0.30f,
@@ -2605,20 +3319,23 @@ private fun PremiumFarmIcon(
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.032f,
+
                     center = point(0.40f, 0.48f)
                 )
 
                 drawCircle(
                     color = color,
+
                     radius = w * 0.032f,
+
                     center = point(0.60f, 0.48f)
                 )
             }
         }
     }
 }
-
 
 // ==========================================
 // FORMAT HARGA RUPIAH
@@ -2629,7 +3346,7 @@ private fun formatHomeRupiah(
 ): String {
 
     val formatter = NumberFormat.getNumberInstance(
-        Locale("id", "ID")
+        Locale.forLanguageTag("id-ID")
     )
 
     return "Rp ${formatter.format(harga)}"
