@@ -1,58 +1,111 @@
 const { db } = require('../models');
 
 class HewanService {
-  static async create(payload) {
-    const t = await db.sequelize.transaction();
-    try {
-      const hewan = await db.Hewan.create(payload, { transaction: t });
-      
-      await t.commit();
-      return hewan;
-    } catch (error) {
-      await t.rollback();
-      throw error;
-    }
+
+  // Memastikan hanya data hewan yang boleh diubah
+  static getPayload(payload) {
+    const allowedFields = [
+      'nama',
+      'jenis',
+      'tanggal_lahir',
+      'harga',
+      'status'
+    ];
+
+    return Object.fromEntries(
+      allowedFields
+        .filter(field => Object.prototype.hasOwnProperty.call(payload, field))
+        .map(field => [field, payload[field]])
+    );
   }
 
-  static async getAll() {
+  // CREATE
+  static async create(userId, payload) {
+    return await db.sequelize.transaction(async (t) => {
+
+      const hewan = await db.Hewan.create({
+        ...this.getPayload(payload),
+        user_id: userId
+      }, {
+        transaction: t
+      });
+
+      return hewan;
+    });
+  }
+
+  // READ - Semua hewan milik pengguna
+  static async getAll(userId) {
+
     return await db.Hewan.findAll({
+      where: {
+        user_id: userId
+      },
       order: [['createdAt', 'DESC']]
     });
   }
 
-  static async getById(id, transaction = null) {
-    const hewan = await db.Hewan.findByPk(id, { transaction });
-    if (!hewan) throw new Error('Hewan tidak ditemukan');
+  // READ - Detail hewan milik pengguna
+  static async getById(id, userId, transaction = null) {
+
+    const hewan = await db.Hewan.findOne({
+      where: {
+        id: id,
+        user_id: userId
+      },
+      transaction: transaction
+    });
+
+    if (!hewan) {
+      const error = new Error('Hewan tidak ditemukan');
+      error.statusCode = 404;
+      throw error;
+    }
+
     return hewan;
   }
 
-  static async update(id, payload) {
-    const t = await db.sequelize.transaction();
-    try {
-      const hewan = await this.getById(id, t); 
-      
-      const updatedHewan = await hewan.update(payload, { transaction: t });
-      
-      await t.commit();
+  // UPDATE
+  static async update(id, userId, payload) {
+
+    return await db.sequelize.transaction(async (t) => {
+
+      const hewan = await this.getById(
+        id,
+        userId,
+        t
+      );
+
+      const updatedHewan = await hewan.update(
+        this.getPayload(payload),
+        {
+          transaction: t
+        }
+      );
+
       return updatedHewan;
-    } catch (error) {
-      await t.rollback();
-      throw error;
-    }
+    });
   }
 
-  static async delete(id) {
-    const t = await db.sequelize.transaction();
-    try {
-      const hewan = await this.getById(id, t);
-      await hewan.destroy({ transaction: t });
-      
-      await t.commit();
-      return { message: 'Data hewan berhasil dihapus' };
-    } catch (error) {
-      await t.rollback();
-      throw error;
-    }
+  // DELETE
+  static async delete(id, userId) {
+
+    return await db.sequelize.transaction(async (t) => {
+
+      const hewan = await this.getById(
+        id,
+        userId,
+        t
+      );
+
+      await hewan.destroy({
+        transaction: t
+      });
+
+      return {
+        message: 'Data hewan berhasil dihapus'
+      };
+    });
   }
 }
 
