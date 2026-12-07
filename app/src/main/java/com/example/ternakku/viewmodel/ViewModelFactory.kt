@@ -15,8 +15,23 @@ class ViewModelFactory(
         modelClass: Class<T>
     ): T {
 
-        if (modelClass.isAssignableFrom(AuthViewModel::class.java)) {
+        if (modelClass.isAssignableFrom(
+                AuthViewModel::class.java
+            )
+        ) {
+
             return AuthViewModel(
+                repository,
+                sessionManager
+            ) as T
+        }
+
+        if (modelClass.isAssignableFrom(
+                HewanViewModel::class.java
+            )
+        ) {
+
+            return HewanViewModel(
                 repository,
                 sessionManager
             ) as T
