@@ -1,5 +1,8 @@
 package com.example.ternakku.view
 
+import com.example.ternakku.utils.HewanPicker
+import com.example.ternakku.utils.daftarJenisHewan
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -126,19 +129,7 @@ fun TambahHewanScreen(
         mutableStateOf(false)
     }
 
-    val daftarJenis = listOf(
-        "Sapi",
-        "Kambing",
-        "Domba",
-        "Ayam",
-        "Bebek",
-        "Kerbau",
-        "Kalkun",
-        "Kelinci",
-        "Kuda",
-        "Angsa",
-        "Lainnya"
-    )
+    val daftarJenis = daftarJenisHewan
 
     val jenisFinal = if (jenis == "Lainnya") {
         jenisLainnya.trim()
@@ -684,45 +675,25 @@ fun TambahHewanScreen(
                                 colors = tambahTextFieldColors()
                             )
 
-                            ExposedDropdownMenu(
-                                expanded = dropdownExpanded,
+                            if (dropdownExpanded) {
+    HewanPicker(
+        selected = jenis,
+        options = daftarJenis,
+        onDismiss = {
+            dropdownExpanded = false
+        },
+        onSelected = { pilihan ->
+            jenis = pilihan
 
-                                onDismissRequest = {
-                                    dropdownExpanded = false
-                                },
+            if (pilihan != "Lainnya") {
+                jenisLainnya = ""
+            }
 
-                                containerColor = AddWhite
-                            ) {
-
-                                daftarJenis.forEach { pilihan ->
-
-                                    DropdownMenuItem(
-                                        text = {
-
-                                            Text(
-                                                text = pilihan,
-                                                color = AddForest
-                                            )
-                                        },
-
-                                        onClick = {
-
-                                            jenis = pilihan
-
-                                            if (
-                                                pilihan != "Lainnya"
-                                            ) {
-
-                                                jenisLainnya = ""
-                                            }
-
-                                            dropdownExpanded = false
-
-                                            bersihkanError()
-                                        }
-                                    )
-                                }
-                            }
+            dropdownExpanded = false
+            bersihkanError()
+        }
+    )
+}
                         }
 
                         // INPUT JENIS LAINNYA

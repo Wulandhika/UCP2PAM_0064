@@ -1,5 +1,8 @@
 package com.example.ternakku.view
 
+import com.example.ternakku.utils.HewanPicker
+import com.example.ternakku.utils.daftarJenisHewan
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -121,20 +124,7 @@ fun DataHewanScreen(
         mutableStateOf<Hewan?>(null)
     }
 
-    val daftarJenis = listOf(
-        "Semua Jenis",
-        "Sapi",
-        "Kambing",
-        "Domba",
-        "Ayam",
-        "Bebek",
-        "Kerbau",
-        "Kalkun",
-        "Kelinci",
-        "Kuda",
-        "Angsa",
-        "Lainnya"
-    )
+    val daftarJenis = listOf("Semua Jenis") + daftarJenisHewan
 
     val jenisUtama = daftarJenis.filter {
         it != "Semua Jenis" &&

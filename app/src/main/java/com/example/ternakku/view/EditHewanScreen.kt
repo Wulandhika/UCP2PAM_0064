@@ -1,5 +1,8 @@
 package com.example.ternakku.view
 
+import com.example.ternakku.utils.HewanPicker
+import com.example.ternakku.utils.daftarJenisHewan
+
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -119,18 +122,7 @@ fun EditHewanScreen(
         mutableStateOf(false)
     }
 
-    val daftarJenis = listOf(
-        "Sapi",
-        "Kambing",
-        "Domba",
-        "Ayam",
-        "Bebek",
-        "Kerbau",
-        "Kalkun",
-        "Kelinci",
-        "Kuda",
-        "Angsa"
-    )
+    val daftarJenis = daftarJenisHewan
 
     val daftarStatus = listOf(
         "tersedia",
@@ -842,34 +834,20 @@ fun EditHewanScreen(
                             colors = editFieldColors()
                         )
 
-                        ExposedDropdownMenu(
-
-                            expanded = jenisExpanded,
-
-                            onDismissRequest = {
-
-                                jenisExpanded = false
-                            }
-
-                        ) {
-
-                            daftarJenis.forEach { item ->
-
-                                DropdownMenuItem(
-
-                                    text = {
-                                        Text(item)
-                                    },
-
-                                    onClick = {
-
-                                        jenis = item
-                                        jenisExpanded = false
-                                        localError = ""
-                                    }
-                                )
-                            }
-                        }
+                        if (jenisExpanded) {
+    HewanPicker(
+        selected = jenis,
+        options = daftarJenis,
+        onDismiss = {
+            jenisExpanded = false
+        },
+        onSelected = { item ->
+            jenis = item
+            jenisExpanded = false
+            localError = ""
+        }
+    )
+}
                     }
 
                     Spacer(
